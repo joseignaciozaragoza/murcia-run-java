@@ -1,0 +1,13 @@
+# No subir claves privadas ni credenciales secretas de Firebase
+serviceAccountKey.json
+*.json
+
+# Archivos de compilación de Maven e IntelliJ
+target/
+.idea/
+*.iml
+*.class
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
