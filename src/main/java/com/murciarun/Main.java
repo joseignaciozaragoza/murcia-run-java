@@ -75,7 +75,7 @@ public class Main {
                 }
             }
 
-            System.out.println("Proceso finalizado con exito. Total sincronizado: " + carreras.size());
+            System.out.println("Proceso finalizado con exito. Total sincronizado: " + carreras.size()); System.exit(0);
 
         } catch (Exception e) {
             System.err.println("Error general: " + e.getMessage());
@@ -86,10 +86,10 @@ public class Main {
     private static ArrayList extraerTodasLasCarreras() {
         LinkedHashMap mapaUnico = new LinkedHashMap();
 
-        rastrearPortal(mapaUnico, "https://www.alcanzatumeta.es/carreras.php", "Alcanza Tu Meta", "Asfalto",
+        rastrearPortal(mapaUnico, "https://www.alcanzatumeta.es/", "Alcanza Tu Meta", "Asfalto",
                 new String[]{"/evento", "/carrera", "id="});
 
-        rastrearPortal(mapaUnico, "https://www.cruzandolameta.es/carreras/", "Cruzando la Meta", "Asfalto",
+        rastrearPortal(mapaUnico, "https://www.cruzandolameta.es/", "Cruzando la Meta", "Asfalto",
                 new String[]{"/ver/", "/carrera/", "/evento/"});
 
         rastrearPortal(mapaUnico, "https://www.dorsal21.com/eventos/", "Dorsal21", "Asfalto",
