@@ -23,7 +23,6 @@ import java.util.regex.Pattern;
 
 public class Main {
 
-    // Municipios especificos PRIMERO, "Murcia" al final para evitar falsos positivos con "Region de Murcia"
     private static final List MUNICIPIOS_MURCIA = Arrays.asList(
             "Águilas", "Aguilas", "Lorca", "Cartagena", "Molina de Segura",
             "Alcantarilla", "Mazarrón", "Mazarron", "Cieza", "Yecla", "Jumilla",
@@ -39,11 +38,12 @@ public class Main {
 
     private static final List TEXTOS_BASURA = Arrays.asList(
             "inscríbete", "inscribete", "inscribirme", "inscripción", "inscripcion",
+            "inscritos", "lista de espera", "el organizador", "listado de",
             "reglamento", "resultados", "clasificaciones", "ver más", "leer más",
             "entradas recientes", "calendario", "inicio", "contacto", "aviso legal",
             "política de privacidad", "cookies", "noticias", "más info", "mas info",
             "circulares", "normativa", "ranking", "escuelas", "federación", "federacion",
-            "listado de inscritos", "consultar inscripción", "consultar inscripcion"
+            "consultar inscripción", "consultar inscripcion", "modificar inscripción"
     );
 
     private static final Map MESES = crearMapaMeses();
@@ -85,10 +85,10 @@ public class Main {
                 doc.getReference().delete().get();
             }
 
-            System.out.println("Iniciando rastreo completo de los 4 portales...");
+            System.out.println("Iniciando rastreo limpio de los 4 portales...");
             ArrayList carreras = extraerTodasLasCarreras();
 
-            System.out.println("Guardando " + carreras.size() + " competiciones vigentes en Firebase...");
+            System.out.println("Guardando " + carreras.size() + " competiciones unicas en Firebase...");
             for (Object obj : carreras) {
                 HashMap carrera = (HashMap) obj;
                 String urlInscripcion = (String) carrera.get("url_inscripcion");
@@ -113,34 +113,34 @@ public class Main {
 
     private static ArrayList extraerTodasLasCarreras() {
         LinkedHashMap mapaUnico = new LinkedHashMap();
+        HashSet nombresVistos = new HashSet();
 
-        // 1. Alcanza Tu Meta (portada y listado completo)
-        rastrearPortal(mapaUnico, "https://www.alcanzatumeta.es/", "Alcanza Tu Meta", "Asfalto",
+        // 1. Alcanza Tu Meta
+        rastrearPortal(mapaUnico, nombresVistos, "https://www.alcanzatumeta.es/", "Alcanza Tu Meta", "Asfalto",
                 new String[]{"/evento", "/carrera", "/prueba", "id=", "alcanzatumeta.es/"}, false);
 
-        // 2. TriMurcia (portada, calendario y pruebas)
-        rastrearPortal(mapaUnico, "https://trimurcia.es/", "TriMurcia", "Triatlón",
+        // 2. TriMurcia
+        rastrearPortal(mapaUnico, nombresVistos, "https://trimurcia.es/", "TriMurcia", "Triatlón",
                 new String[]{"/evento/", "/prueba/", "/competicion/", "triatlon", "duatlon", "acuatlon"}, false);
-        rastrearPortal(mapaUnico, "https://trimurcia.es/calendario/", "TriMurcia", "Triatlón",
+        rastrearPortal(mapaUnico, nombresVistos, "https://trimurcia.es/calendario/", "TriMurcia", "Triatlón",
                 new String[]{"/evento/", "/prueba/", "/competicion/", "triatlon", "duatlon", "acuatlon"}, false);
 
-        // 3. Asuspuestos (.es y .com)
-        rastrearPortal(mapaUnico, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto",
+        // 3. Asuspuestos
+        rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto",
                 new String[]{"/evento", "/carrera", "/inscripcion", "asuspuestos."}, false);
-        rastrearPortal(mapaUnico, "https://www.asuspuestos.com/eventos", "Asuspuestos", "Asfalto",
+        rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.com/eventos", "Asuspuestos", "Asfalto",
                 new String[]{"/evento", "/carrera", "/inscripcion", "asuspuestos."}, false);
 
-        // 4. RockTheSport (HTML + API JSON filtrada a Region de Murcia)
-        rastrearRockTheSport(mapaUnico);
+        // 4. RockTheSport
+        rastrearRockTheSport(mapaUnico, nombresVistos);
 
         return new ArrayList(mapaUnico.values());
     }
 
-    private static void rastrearRockTheSport(LinkedHashMap mapaUnico) {
+    private static void rastrearRockTheSport(LinkedHashMap mapaUnico, HashSet nombresVistos) {
         LocalDate hoy = LocalDate.now();
         int antes = mapaUnico.size();
 
-        // 4A. Consulta a la API interna de eventos de RockTheSport para Murcia
         String[] endpointsApi = new String[]{
             "https://web.rockthesport.com/api/events?province=Murcia&pageSize=100",
             "https://web.rockthesport.com/api/v1/events?search=Murcia&limit=100",
@@ -160,27 +160,27 @@ public class Main {
                     Matcher mName = Pattern.compile("\"(?:name|title)\"\\s*:\\s*\"([^\"]+)\"").matcher(body);
                     while (mSlug.find()) {
                         String slug = mSlug.group(1);
-                        String nombre = mName.find() ? mName.group(1) : slug.replace("-", " ");
+                        String nombre = mName.find() ? limpiarTituloCarrera(mName.group(1)) : limpiarTituloCarrera(slug.replace("-", " "));
                         String href = "https://web.rockthesport.com/es/es/evento/" + slug;
-                        if (!mapaUnico.containsKey(href) && esTituloValido(nombre)) {
+                        if (esTituloValido(nombre)) {
                             String muni = detectarMunicipio(nombre);
                             LocalDate f = parsearFecha(nombre, hoy);
                             if (f != null && f.isBefore(hoy)) continue;
-                            registrarCarrera(mapaUnico, nombre, href, "RockTheSport", muni, f, detectarModalidad(nombre, "Asfalto"));
+                            registrarCarrera(mapaUnico, nombresVistos, nombre, href, "RockTheSport", muni, f, detectarModalidad(nombre, "Asfalto"));
                         }
                     }
                 }
             } catch (Exception ignored) {}
         }
 
-        // 4B. Rastreo HTML de RockTheSport allEvents
-        rastrearPortal(mapaUnico, "https://web.rockthesport.com/es/allEvents", "RockTheSport", "Asfalto",
+        rastrearPortal(mapaUnico, nombresVistos, "https://web.rockthesport.com/es/allEvents", "RockTheSport", "Asfalto",
                 new String[]{"/evento/"}, true);
 
         System.out.println("OK -> RockTheSport anadio " + (mapaUnico.size() - antes) + " carreras.");
     }
 
     private static void rastrearPortal(LinkedHashMap mapaUnico,
+                                       HashSet nombresVistos,
                                        String urlPortal,
                                        String fuente,
                                        String modalidadPorDefecto,
@@ -199,11 +199,13 @@ public class Main {
                 String href = a.attr("abs:href").trim();
                 if (!href.startsWith("http") || href.equals(urlPortal) || href.contains("#")) continue;
 
-                // Descartar enlaces de redes sociales, politicas o paginacion
                 String hrefLower = href.toLowerCase();
+                // Excluir enlaces secundarios de inscritos, espera, resultados o redes
                 if (hrefLower.contains("facebook.com") || hrefLower.contains("instagram.com") ||
                     hrefLower.contains("twitter.com") || hrefLower.contains("whatsapp.com") ||
                     hrefLower.contains("mailto:") || hrefLower.contains("javascript:") ||
+                    hrefLower.contains("inscritos") || hrefLower.contains("espera") ||
+                    hrefLower.contains("resultado") || hrefLower.contains("clasificacion") ||
                     hrefLower.endsWith(".pdf")) continue;
 
                 boolean coincidePatron = false;
@@ -219,17 +221,16 @@ public class Main {
                 Element contenedor = obtenerContenedorFicha(a);
                 String textoCompleto = contenedor != null ? contenedor.text().trim() : textoEnlace;
 
-                String titulo = extraerTituloReal(a, contenedor, textoEnlace);
+                String tituloRaw = extraerTituloReal(a, contenedor, textoEnlace);
+                String titulo = limpiarTituloCarrera(tituloRaw);
                 if (!esTituloValido(titulo)) continue;
 
-                // Solo descartar si el propio titulo lleva 2024 o 2025
                 if (titulo.contains("2024") || titulo.contains("2025")) continue;
 
                 String contextoBusqueda = titulo + " " + textoCompleto;
                 String municipio = detectarMunicipio(contextoBusqueda);
                 LocalDate fechaDetectada = parsearFecha(contextoBusqueda, hoy);
 
-                // Consultar ficha interna si falta fecha o municipio (hasta 80 fichas por portal)
                 if ((fechaDetectada == null || municipio.equals("Región de Murcia")) && detallesConsultados < 80) {
                     String textoDetalle = obtenerTextoDetalle(href);
                     if (!textoDetalle.isEmpty()) {
@@ -246,18 +247,16 @@ public class Main {
                     }
                 }
 
-                // En portales nacionales (RockTheSport), exigir que sea de la Region de Murcia
                 if (exigirMunicipioMurcia && municipio.equals("Región de Murcia") && !contextoBusqueda.toLowerCase().contains("murcia")) {
                     continue;
                 }
 
-                // Filtrar carreras cuya fecha ya paso
                 if (fechaDetectada != null && fechaDetectada.isBefore(hoy)) {
                     continue;
                 }
 
                 String modalidad = detectarModalidad(titulo, modalidadPorDefecto);
-                registrarCarrera(mapaUnico, titulo, href, fuente, municipio, fechaDetectada, modalidad);
+                registrarCarrera(mapaUnico, nombresVistos, titulo, href, fuente, municipio, fechaDetectada, modalidad);
             }
             System.out.println("OK -> " + fuente + " (" + urlPortal + ") -> " + mapaUnico.size() + " acumuladas.");
         } catch (Exception e) {
@@ -266,6 +265,7 @@ public class Main {
     }
 
     private static void registrarCarrera(LinkedHashMap mapaUnico,
+                                         HashSet nombresVistos,
                                          String titulo,
                                          String href,
                                          String fuente,
@@ -273,6 +273,11 @@ public class Main {
                                          LocalDate fechaDetectada,
                                          String modalidad) {
         if (mapaUnico.containsKey(href)) return;
+
+        // Deduplicar tambien por nombre normalizado para no repetir la misma carrera
+        String claveNombre = titulo.toLowerCase().replaceAll("[^a-z0-9]", "");
+        if (claveNombre.length() > 8 && nombresVistos.contains(claveNombre)) return;
+        nombresVistos.add(claveNombre);
 
         String fechaFormateada = fechaDetectada != null
                 ? fechaDetectada.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
@@ -292,6 +297,15 @@ public class Main {
         c.put("modalidad", modalidad);
         c.put("actualizado_el", new Date().toString());
         mapaUnico.put(href, c);
+    }
+
+    private static String limpiarTituloCarrera(String raw) {
+        if (raw == null) return "";
+        String t = raw.replaceAll("\\s+", " ").trim();
+        // Eliminar prefijos tipo "15 nov · 10:00" o "15/11/2026 -" pegados al nombre
+        t = t.replaceFirst("^\\d{1,2}\\s+(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*\\s*[·\\-•]?\\s*(?:\\d{1,2}:\\d{2})?\\s*", "");
+        t = t.replaceFirst("^\\d{1,2}[/\\-]\\d{1,2}[/\\-]\\d{2,4}\\s*[·\\-•:]?\\s*", "");
+        return t.trim();
     }
 
     private static String obtenerTextoDetalle(String url) {
@@ -359,22 +373,29 @@ public class Main {
         boolean esBotonGenerico = false;
         for (Object obj : TEXTOS_BASURA) {
             String b = (String) obj;
-            if (lower.equals(b) || lower.startsWith(b)) {
+            if (lower.equals(b) || lower.contains(b)) {
                 esBotonGenerico = true;
                 break;
             }
         }
 
         if (!esBotonGenerico && textoEnlace.length() >= 6) {
-            return limpiarTexto(textoEnlace);
+            return textoEnlace;
         }
 
         if (contenedor != null) {
             for (Element heading : contenedor.select("h1, h2, h3, h4, .titulo, .title, strong, td:first-child")) {
                 String cand = heading.text().trim();
                 String candLower = cand.toLowerCase();
-                if (cand.length() >= 6 && !TEXTOS_BASURA.contains(candLower)) {
-                    return limpiarTexto(cand);
+                boolean candBasura = false;
+                for (Object obj : TEXTOS_BASURA) {
+                    if (candLower.contains((String) obj)) {
+                        candBasura = true;
+                        break;
+                    }
+                }
+                if (cand.length() >= 6 && !candBasura) {
+                    return cand;
                 }
             }
         }
@@ -386,13 +407,9 @@ public class Main {
         String lower = titulo.toLowerCase().trim();
         for (Object obj : TEXTOS_BASURA) {
             String basura = (String) obj;
-            if (lower.equals(basura) || lower.startsWith(basura + " ")) return false;
+            if (lower.equals(basura) || lower.contains(basura)) return false;
         }
         return true;
-    }
-
-    private static String limpiarTexto(String texto) {
-        return texto.replaceAll("\\s+", " ").trim();
     }
 
     private static String detectarMunicipio(String texto) {
