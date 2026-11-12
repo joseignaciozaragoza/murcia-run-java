@@ -2,7 +2,6 @@ name: Actualización Diaria MurciaRun
 
 on:
   schedule:
-    # Se ejecuta todos los días a las 07:00 AM hora de España (06:00 UTC)
     - cron: '0 6 * * *'
   workflow_dispatch:
 
@@ -29,8 +28,15 @@ jobs:
 
       - name: Ejecutar Bot MurciaRun
         run: |
+          # Si pom.xml está dentro de una subcarpeta murcia-run-java, entramos antes de ejecutar Maven
+          if [ -d "murcia-run-java" ]; then
+            cd murcia-run-java
+            echo "$FIREBASE_BASE64" | base64 --decode > serviceAccountKey.json
+          fi
           mvn clean compile exec:java -Dexec.mainClass="com.murciarun.Main"
 
       - name: Limpiar credenciales
         if: always()
-        run: rm -f serviceAccountKey.json
+        run: |
+          rm -f serviceAccountKey.json
+          rm -f murcia-run-java/serviceAccountKey.json
