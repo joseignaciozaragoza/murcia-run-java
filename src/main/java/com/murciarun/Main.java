@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 
 public class Main {
 
-    private static final List<String> MUNICIPIOS_MURCIA = Arrays.asList(
+    private static final List MUNICIPIOS_MURCIA = Arrays.asList(
             "Águilas", "Aguilas", "Lorca", "Cartagena", "Murcia", "Molina de Segura",
             "Alcantarilla", "Mazarrón", "Mazarron", "Cieza", "Yecla", "Jumilla",
             "Totana", "Caravaca de la Cruz", "Caravaca", "San Javier", "San Pedro del Pinatar",
@@ -32,7 +32,7 @@ public class Main {
             "Cabo de Palos", "La Manga", "El Algar", "Pozo Estrecho", "Roldán", "Sucina"
     );
 
-    private static final List<String> TEXTOS_BASURA = Arrays.asList(
+    private static final List TEXTOS_BASURA = Arrays.asList(
             "inscríbete", "inscribete", "inscribirme", "inscripción", "inscripcion",
             "reglamento", "resultados", "clasificaciones", "ver más", "leer más",
             "entradas recientes", "calendario", "inicio", "contacto", "aviso legal",
@@ -60,10 +60,11 @@ public class Main {
             }
 
             System.out.println("Iniciando rastreo multi-portal en la Region de Murcia...");
-            List> carreras = extraerTodasLasCarreras();
+            ArrayList carreras = extraerTodasLasCarreras();
 
             System.out.println("Guardando " + carreras.size() + " competiciones limpias en Firebase...");
-            for (Map<String, Object> carrera : carreras) {
+            for (Object obj : carreras) {
+                HashMap carrera = (HashMap) obj;
                 String urlInscripcion = (String) carrera.get("url_inscripcion");
                 if (urlInscripcion != null && !urlInscripcion.isEmpty()) {
                     String docId = "carrera_" + Math.abs(urlInscripcion.hashCode());
@@ -82,8 +83,8 @@ public class Main {
         }
     }
 
-    private static List> extraerTodasLasCarreras() {
-        Map<String, Map<String, Object>> mapaUnico = new LinkedHashMap<>();
+    private static ArrayList extraerTodasLasCarreras() {
+        LinkedHashMap mapaUnico = new LinkedHashMap();
 
         rastrearPortal(mapaUnico, "https://www.alcanzatumeta.es/carreras.php", "Alcanza Tu Meta", "Asfalto",
                 new String[]{"/evento", "/carrera", "id="});
@@ -106,10 +107,10 @@ public class Main {
         rastrearPortal(mapaUnico, "https://www.lineadesalida.net/", "Línea de Salida", "Asfalto",
                 new String[]{"/carrera/", "/evento/", "/inscripcion/"});
 
-        return new ArrayList<>(mapaUnico.values());
+        return new ArrayList(mapaUnico.values());
     }
 
-    private static void rastrearPortal(Map<String, Map<String, Object>> mapaUnico,
+    private static void rastrearPortal(LinkedHashMap mapaUnico,
                                        String urlPortal,
                                        String fuente,
                                        String modalidadPorDefecto,
@@ -145,7 +146,7 @@ public class Main {
                 String modalidad = detectarModalidad(titulo, modalidadPorDefecto);
 
                 if (!mapaUnico.containsKey(href)) {
-                    Map<String, Object> c = new HashMap<>();
+                    HashMap c = new HashMap();
                     c.put("nombre", titulo);
                     c.put("url_inscripcion", href);
                     c.put("url", href);
@@ -178,7 +179,14 @@ public class Main {
 
     private static String extraerTituloReal(Element a, Element contenedor, String textoEnlace) {
         String lower = textoEnlace.toLowerCase();
-        boolean esBotonGenerico = TEXTOS_BASURA.stream().anyMatch(b -> lower.equals(b) || lower.startsWith(b));
+        boolean esBotonGenerico = false;
+        for (Object obj : TEXTOS_BASURA) {
+            String b = (String) obj;
+            if (lower.equals(b) || lower.startsWith(b)) {
+                esBotonGenerico = true;
+                break;
+            }
+        }
 
         if (!esBotonGenerico && textoEnlace.length() >= 6) {
             return limpiarTexto(textoEnlace);
@@ -188,7 +196,7 @@ public class Main {
             for (Element heading : contenedor.select("h1, h2, h3, h4, .titulo, .title, strong, td:first-child")) {
                 String cand = heading.text().trim();
                 String candLower = cand.toLowerCase();
-                if (cand.length() >= 6 && TEXTOS_BASURA.stream().noneMatch(candLower::equals)) {
+                if (cand.length() >= 6 && !TEXTOS_BASURA.contains(candLower)) {
                     return limpiarTexto(cand);
                 }
             }
@@ -199,7 +207,8 @@ public class Main {
     private static boolean esTituloValido(String titulo) {
         if (titulo == null || titulo.length() < 6) return false;
         String lower = titulo.toLowerCase().trim();
-        for (String basura : TEXTOS_BASURA) {
+        for (Object obj : TEXTOS_BASURA) {
+            String basura = (String) obj;
             if (lower.equals(basura) || lower.startsWith(basura + " ")) return false;
         }
         return true;
@@ -210,7 +219,8 @@ public class Main {
     }
 
     private static String detectarMunicipio(String texto) {
-        for (String muni : MUNICIPIOS_MURCIA) {
+        for (Object obj : MUNICIPIOS_MURCIA) {
+            String muni = (String) obj;
             Pattern p = Pattern.compile("\\b" + Pattern.quote(muni) + "\\b", Pattern.CASE_INSENSITIVE);
             if (p.matcher(texto).find()) {
                 if (muni.equalsIgnoreCase("Aguilas")) return "Águilas";
