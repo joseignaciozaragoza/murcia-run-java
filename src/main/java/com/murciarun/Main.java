@@ -14,6 +14,8 @@ import org.jsoup.nodes.Element;
 
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -24,20 +26,40 @@ public class Main {
             "Águilas", "Aguilas", "Lorca", "Cartagena", "Murcia", "Molina de Segura",
             "Alcantarilla", "Mazarrón", "Mazarron", "Cieza", "Yecla", "Jumilla",
             "Totana", "Caravaca de la Cruz", "Caravaca", "San Javier", "San Pedro del Pinatar",
-            "Torre-Pacheco", "Torre Pacheco", "Las Torres de Cotillas", "Alhama de Murcia",
-            "Alhama", "La Unión", "La Union", "Archena", "Mula", "Fuente Álamo",
-            "Santomera", "Los Alcázares", "Los Alcazares", "Puerto Lumbreras",
+            "Torre-Pacheco", "Torre Pacheco", "Torrepacheco", "Las Torres de Cotillas",
+            "Alhama de Murcia", "Alhama", "La Unión", "La Union", "Archena", "Mula",
+            "Fuente Álamo", "Santomera", "Los Alcázares", "Los Alcazares", "Puerto Lumbreras",
             "Cehegín", "Cehegin", "Abarán", "Abaran", "Bullas", "Beniel", "Calasparra",
             "Fortuna", "Moratalla", "Blanca", "Librilla", "Pliego", "Ricote", "Ojós", "Ulea",
-            "Cabo de Palos", "La Manga", "El Algar", "Pozo Estrecho", "Roldán", "Sucina"
+            "Cabo de Palos", "La Manga", "El Algar", "Pozo Estrecho", "Roldán", "Sucina", "Portman", "Portmán"
     );
 
     private static final List TEXTOS_BASURA = Arrays.asList(
             "inscríbete", "inscribete", "inscribirme", "inscripción", "inscripcion",
             "reglamento", "resultados", "clasificaciones", "ver más", "leer más",
             "entradas recientes", "calendario", "inicio", "contacto", "aviso legal",
-            "política de privacidad", "cookies", "noticias", "más info", "mas info"
+            "política de privacidad", "cookies", "noticias", "más info", "mas info",
+            "circulares", "normativa", "ranking", "escuelas", "federación", "federacion"
     );
+
+    private static final Map MESES = crearMapaMeses();
+
+    private static Map crearMapaMeses() {
+        Map m = new HashMap();
+        m.put("ene", 1); m.put("enero", 1);
+        m.put("feb", 2); m.put("febrero", 2);
+        m.put("mar", 3); m.put("marzo", 3);
+        m.put("abr", 4); m.put("abril", 4);
+        m.put("may", 5); m.put("mayo", 5);
+        m.put("jun", 6); m.put("junio", 6);
+        m.put("jul", 7); m.put("julio", 7);
+        m.put("ago", 8); m.put("agosto", 8);
+        m.put("sep", 9); m.put("sept", 9); m.put("septiembre", 9);
+        m.put("oct", 10); m.put("octubre", 10);
+        m.put("nov", 11); m.put("noviembre", 11);
+        m.put("dic", 12); m.put("diciembre", 12);
+        return m;
+    }
 
     public static void main(String[] args) {
         try {
@@ -54,15 +76,15 @@ public class Main {
 
             Firestore db = FirestoreClient.getFirestore();
 
-            System.out.println("Limpiando registros antiguos o basura en Firestore...");
+            System.out.println("Limpiando registros antiguos en Firestore...");
             for (QueryDocumentSnapshot doc : db.collection("carreras").get().get().getDocuments()) {
                 doc.getReference().delete().get();
             }
 
-            System.out.println("Iniciando rastreo multi-portal en la Region de Murcia...");
+            System.out.println("Iniciando rastreo de portales...");
             ArrayList carreras = extraerTodasLasCarreras();
 
-            System.out.println("Guardando " + carreras.size() + " competiciones limpias en Firebase...");
+            System.out.println("Guardando " + carreras.size() + " competiciones vigentes en Firebase...");
             for (Object obj : carreras) {
                 HashMap carrera = (HashMap) obj;
                 String urlInscripcion = (String) carrera.get("url_inscripcion");
@@ -75,37 +97,36 @@ public class Main {
                 }
             }
 
-            System.out.println("Proceso finalizado con exito. Total sincronizado: " + carreras.size()); System.exit(0);
+            System.out.println("Proceso finalizado con exito. Total sincronizado: " + carreras.size());
+            System.exit(0);
 
         } catch (Exception e) {
             System.err.println("Error general: " + e.getMessage());
             e.printStackTrace();
+            System.exit(1);
         }
     }
 
     private static ArrayList extraerTodasLasCarreras() {
         LinkedHashMap mapaUnico = new LinkedHashMap();
 
+        // 1. Alcanza Tu Meta
         rastrearPortal(mapaUnico, "https://www.alcanzatumeta.es/", "Alcanza Tu Meta", "Asfalto",
-                new String[]{"/evento", "/carrera", "id="});
+                new String[]{"/evento", "/carrera", "/prueba", "id="}, false);
 
-        rastrearPortal(mapaUnico, "https://www.cruzandolameta.es/", "Cruzando la Meta", "Asfalto",
-                new String[]{"/ver/", "/carrera/", "/evento/"});
-
-        rastrearPortal(mapaUnico, "https://www.dorsal21.com/eventos/", "Dorsal21", "Asfalto",
-                new String[]{"/evento/", "/carrera/"});
-
-        rastrearPortal(mapaUnico, "https://www.famu.es/calendario/", "FAMU", "Asfalto",
-                new String[]{"/competicion", "/evento", "/calendario/", "2026", "2027"});
-
-        rastrearPortal(mapaUnico, "https://www.asuspuestos.com/eventos", "Asuspuestos", "Asfalto",
-                new String[]{"/evento/", "/carrera/"});
-
+        // 2. TriMurcia (Portada y Calendario)
+        rastrearPortal(mapaUnico, "https://trimurcia.es/", "TriMurcia", "Triatlón",
+                new String[]{"/evento/", "/prueba/", "/competicion/", "triatlon", "duatlon"}, false);
         rastrearPortal(mapaUnico, "https://trimurcia.es/calendario/", "TriMurcia", "Triatlón",
-                new String[]{"/evento/", "/prueba/", "/competicion/", "triatlon", "duatlon"});
+                new String[]{"/evento/", "/prueba/", "/competicion/", "triatlon", "duatlon"}, false);
 
-        rastrearPortal(mapaUnico, "https://www.lineadesalida.net/", "Línea de Salida", "Asfalto",
-                new String[]{"/carrera/", "/evento/", "/inscripcion/"});
+        // 3. Asuspuestos
+        rastrearPortal(mapaUnico, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto",
+                new String[]{"/evento/", "/carrera/", "/inscripcion/"}, false);
+
+        // 4. RockTheSport (Filtrado estricto a Region de Murcia)
+        rastrearPortal(mapaUnico, "https://web.rockthesport.com/es/allEvents", "RockTheSport", "Asfalto",
+                new String[]{"/es/es/evento/", "/evento/"}, true);
 
         return new ArrayList(mapaUnico.values());
     }
@@ -114,12 +135,16 @@ public class Main {
                                        String urlPortal,
                                        String fuente,
                                        String modalidadPorDefecto,
-                                       String[] patronesUrl) {
+                                       String[] patronesUrl,
+                                       boolean exigirMunicipioMurcia) {
         try {
             Document doc = Jsoup.connect(urlPortal)
-                    .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                    .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
                     .timeout(15000)
                     .get();
+
+            LocalDate hoy = LocalDate.now();
+            int detallsConsultados = 0;
 
             for (Element a : doc.select("a[href]")) {
                 String href = a.attr("abs:href").trim();
@@ -141,8 +166,45 @@ public class Main {
                 String titulo = extraerTituloReal(a, contenedor, textoEnlace);
                 if (!esTituloValido(titulo)) continue;
 
-                String municipio = detectarMunicipio(titulo + " " + textoCompleto);
-                String fecha = detectarFecha(titulo + " " + textoCompleto);
+                // Descartar menciones explicitas a anos pasados (2024, 2025)
+                if (contieneAnioPasado(titulo + " " + textoCompleto, hoy.getYear())) continue;
+
+                String contextoBusqueda = titulo + " " + textoCompleto;
+                String municipio = detectarMunicipio(contextoBusqueda);
+                LocalDate fechaDetectada = parsearFecha(contextoBusqueda, hoy);
+
+                // Si falta fecha o municipio y no hemos consultado muchas subpaginas, inspeccionar la ficha
+                if ((fechaDetectada == null || municipio.equals("Región de Murcia")) && detallsConsultados < 25) {
+                    String textoDetalle = obtenerTextoDetalle(href);
+                    if (!textoDetalle.isEmpty()) {
+                        detallsConsultados++;
+                        if (contieneAnioPasado(textoDetalle, hoy.getYear())) continue;
+                        if (fechaDetectada == null) {
+                            fechaDetectada = parsearFecha(textoDetalle, hoy);
+                        }
+                        if (municipio.equals("Región de Murcia")) {
+                            municipio = detectarMunicipio(textoDetalle);
+                        }
+                    }
+                }
+
+                // En portales nacionales (RockTheSport), exigir que pertenezca a Murcia
+                if (exigirMunicipioMurcia && municipio.equals("Región de Murcia") && !contextoBusqueda.toLowerCase().contains("murcia")) {
+                    continue;
+                }
+
+                // Filtrar carreras cuya fecha ya paso
+                if (fechaDetectada != null && fechaDetectada.isBefore(hoy)) {
+                    continue;
+                }
+
+                String fechaFormateada = fechaDetectada != null
+                        ? fechaDetectada.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        : "Fecha por confirmar";
+                long ordenTimestamp = fechaDetectada != null
+                        ? fechaDetectada.toEpochDay()
+                        : 999999L;
+
                 String modalidad = detectarModalidad(titulo, modalidadPorDefecto);
 
                 if (!mapaUnico.containsKey(href)) {
@@ -152,16 +214,75 @@ public class Main {
                     c.put("url", href);
                     c.put("fuente", fuente);
                     c.put("municipio", municipio);
-                    c.put("fecha", fecha);
+                    c.put("fecha", fechaFormateada);
+                    c.put("orden", ordenTimestamp);
                     c.put("modalidad", modalidad);
                     c.put("actualizado_el", new Date().toString());
                     mapaUnico.put(href, c);
                 }
             }
-            System.out.println("OK -> " + fuente + " procesado.");
+            System.out.println("OK -> " + fuente + " procesado (" + mapaUnico.size() + " acumuladas).");
         } catch (Exception e) {
             System.out.println("Aviso " + fuente + ": " + e.getMessage());
         }
+    }
+
+    private static String obtenerTextoDetalle(String url) {
+        try {
+            Document subDoc = Jsoup.connect(url)
+                    .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                    .timeout(6000)
+                    .get();
+            String bodyText = subDoc.body() != null ? subDoc.body().text() : "";
+            return bodyText.length() > 1500 ? bodyText.substring(0, 1500) : bodyText;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static boolean contieneAnioPasado(String texto, int anioActual) {
+        Matcher m = Pattern.compile("\\b(202[0-9])\\b").matcher(texto);
+        while (m.find()) {
+            int anio = Integer.parseInt(m.group(1));
+            if (anio < anioActual) return true;
+        }
+        return false;
+    }
+
+    private static LocalDate parsearFecha(String texto, LocalDate hoy) {
+        // 1. Formato dd/MM/yyyy o dd-MM-yyyy
+        Matcher m1 = Pattern.compile("\\b(\\d{1,2})[/\\-](\\d{1,2})[/\\-](20\\d{2})\\b").matcher(texto);
+        while (m1.find()) {
+            try {
+                int dia = Integer.parseInt(m1.group(1));
+                int mes = Integer.parseInt(m1.group(2));
+                int anio = Integer.parseInt(m1.group(3));
+                if (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31) {
+                    return LocalDate.of(anio, mes, dia);
+                }
+            } catch (Exception ignored) {}
+        }
+
+        // 2. Formato textual: 15 de noviembre de 2026 o 15 nov 2026
+        Matcher m2 = Pattern.compile("\\b(\\d{1,2})\\s+(?:de\\s+)?([a-zA-Záéíóú]+)(?:\\s+(?:de\\s+)?(20\\d{2}))?\\b", Pattern.CASE_INSENSITIVE).matcher(texto);
+        while (m2.find()) {
+            try {
+                int dia = Integer.parseInt(m2.group(1));
+                String mesStr = m2.group(2).toLowerCase();
+                if (MESES.containsKey(mesStr)) {
+                    int mes = (Integer) MESES.get(mesStr);
+                    int anio = m2.group(3) != null ? Integer.parseInt(m2.group(3)) : hoy.getYear();
+                    if (m2.group(3) == null && mes < hoy.getMonthValue()) {
+                        anio = hoy.getYear() + 1;
+                    }
+                    if (dia >= 1 && dia <= 31) {
+                        return LocalDate.of(anio, mes, dia);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        return null;
     }
 
     private static Element obtenerContenedorFicha(Element a) {
@@ -229,20 +350,12 @@ public class Main {
                 if (muni.equalsIgnoreCase("Cehegin")) return "Cehegín";
                 if (muni.equalsIgnoreCase("Abaran")) return "Abarán";
                 if (muni.equalsIgnoreCase("Los Alcazares")) return "Los Alcázares";
+                if (muni.equalsIgnoreCase("Torrepacheco")) return "Torre-Pacheco";
+                if (muni.equalsIgnoreCase("Portman")) return "Portmán";
                 return muni;
             }
         }
         return "Región de Murcia";
-    }
-
-    private static String detectarFecha(String texto) {
-        Matcher m1 = Pattern.compile("\\b(\\d{1,2}[/\\-]\\d{1,2}[/\\-]\\d{2,4})\\b").matcher(texto);
-        if (m1.find()) return m1.group(1);
-
-        Matcher m2 = Pattern.compile("\\b(\\d{1,2}\\s+(?:de\\s+)?(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*(?:\\s+(?:de\\s+)?\\d{4})?)\\b", Pattern.CASE_INSENSITIVE).matcher(texto);
-        if (m2.find()) return m2.group(1);
-
-        return "Fecha por confirmar";
     }
 
     private static String detectarModalidad(String titulo, String defecto) {
