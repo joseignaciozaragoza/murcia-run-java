@@ -1,4 +1,4 @@
-package com.murciarun;
+﻿package com.murciarun;
 
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.cloud.firestore.Firestore;
@@ -21,27 +21,27 @@ import java.util.regex.Pattern;
 public class Main {
 
     private static final List<String> MUNICIPIOS_MURCIA = Arrays.asList(
-            "Águilas", "Aguilas", "Lorca", "Cartagena", "Murcia", "Molina de Segura",
-            "Alcantarilla", "Mazarrón", "Mazarron", "Cieza", "Yecla", "Jumilla",
+            "Ãguilas", "Aguilas", "Lorca", "Cartagena", "Murcia", "Molina de Segura",
+            "Alcantarilla", "MazarrÃ³n", "Mazarron", "Cieza", "Yecla", "Jumilla",
             "Totana", "Caravaca de la Cruz", "Caravaca", "San Javier", "San Pedro del Pinatar",
             "Torre-Pacheco", "Torre Pacheco", "Las Torres de Cotillas", "Alhama de Murcia",
-            "Alhama", "La Unión", "La Union", "Archena", "Mula", "Fuente Álamo",
-            "Santomera", "Los Alcázares", "Los Alcazares", "Puerto Lumbreras",
-            "Cehegín", "Cehegin", "Abarán", "Abaran", "Bullas", "Beniel", "Calasparra",
-            "Fortuna", "Moratalla", "Blanca", "Librilla", "Pliego", "Ricote", "Ojós", "Ulea",
-            "Cabo de Palos", "La Manga", "El Algar", "Pozo Estrecho", "Roldán", "Sucina"
+            "Alhama", "La UniÃ³n", "La Union", "Archena", "Mula", "Fuente Ãlamo",
+            "Santomera", "Los AlcÃ¡zares", "Los Alcazares", "Puerto Lumbreras",
+            "CehegÃ­n", "Cehegin", "AbarÃ¡n", "Abaran", "Bullas", "Beniel", "Calasparra",
+            "Fortuna", "Moratalla", "Blanca", "Librilla", "Pliego", "Ricote", "OjÃ³s", "Ulea",
+            "Cabo de Palos", "La Manga", "El Algar", "Pozo Estrecho", "RoldÃ¡n", "Sucina"
     );
 
     private static final List<String> TEXTOS_BASURA = Arrays.asList(
-            "inscríbete", "inscribete", "inscribirme", "inscripción", "inscripcion",
-            "reglamento", "resultados", "clasificaciones", "ver más", "leer más",
+            "inscrÃ­bete", "inscribete", "inscribirme", "inscripciÃ³n", "inscripcion",
+            "reglamento", "resultados", "clasificaciones", "ver mÃ¡s", "leer mÃ¡s",
             "entradas recientes", "calendario", "inicio", "contacto", "aviso legal",
-            "política de privacidad", "cookies", "noticias", "más info", "mas info"
+            "polÃ­tica de privacidad", "cookies", "noticias", "mÃ¡s info", "mas info"
     );
 
     public static void main(String[] args) {
         try {
-            System.out.println("🚀 Conectando con Firebase...");
+            System.out.println("ðŸš€ Conectando con Firebase...");
             InputStream serviceAccount = new FileInputStream("serviceAccountKey.json");
 
             FirebaseOptions options = FirebaseOptions.builder()
@@ -54,15 +54,15 @@ public class Main {
 
             Firestore db = FirestoreClient.getFirestore();
 
-            System.out.println("🧹 Limpiando registros antiguos o basura en Firestore...");
+            System.out.println("ðŸ§¹ Limpiando registros antiguos o basura en Firestore...");
             for (QueryDocumentSnapshot doc : db.collection("carreras").get().get().getDocuments()) {
                 doc.getReference().delete().get();
             }
 
-            System.out.println("🔍 Iniciando rastreo multi-portal en la Región de Murcia...");
+            System.out.println("ðŸ” Iniciando rastreo multi-portal en la RegiÃ³n de Murcia...");
             List> carreras = extraerTodasLasCarreras();
 
-            System.out.println("💾 Guardando " + carreras.size() + " competiciones limpias en Firebase...");
+            System.out.println("ðŸ’¾ Guardando " + carreras.size() + " competiciones limpias en Firebase...");
             for (Map<String, Object> carrera : carreras) {
                 String urlInscripcion = (String) carrera.get("url_inscripcion");
                 if (urlInscripcion != null && !urlInscripcion.isEmpty()) {
@@ -74,10 +74,10 @@ public class Main {
                 }
             }
 
-            System.out.println("✅ ¡Proceso finalizado con éxito! Total sincronizado: " + carreras.size());
+            System.out.println("âœ… Â¡Proceso finalizado con Ã©xito! Total sincronizado: " + carreras.size());
 
         } catch (Exception e) {
-            System.err.println("❌ Error general: " + e.getMessage());
+            System.err.println("âŒ Error general: " + e.getMessage());
             e.printStackTrace();
         }
     }
@@ -100,10 +100,10 @@ public class Main {
         rastrearPortal(mapaUnico, "https://www.asuspuestos.com/eventos", "Asuspuestos", "Asfalto",
                 new String[]{"/evento/", "/carrera/"});
 
-        rastrearPortal(mapaUnico, "https://trimurcia.es/calendario/", "TriMurcia", "Triatlón",
+        rastrearPortal(mapaUnico, "https://trimurcia.es/calendario/", "TriMurcia", "TriatlÃ³n",
                 new String[]{"/evento/", "/prueba/", "/competicion/", "triatlon", "duatlon"});
 
-        rastrearPortal(mapaUnico, "https://www.lineadesalida.net/", "Línea de Salida", "Asfalto",
+        rastrearPortal(mapaUnico, "https://www.lineadesalida.net/", "LÃ­nea de Salida", "Asfalto",
                 new String[]{"/carrera/", "/evento/", "/inscripcion/"});
 
         return new ArrayList<>(mapaUnico.values());
@@ -157,9 +157,9 @@ public class Main {
                     mapaUnico.put(href, c);
                 }
             }
-            System.out.println("✔ " + fuente + " procesado.");
+            System.out.println("âœ” " + fuente + " procesado.");
         } catch (Exception e) {
-            System.out.println("⚠️ Aviso " + fuente + ": " + e.getMessage());
+            System.out.println("âš ï¸ Aviso " + fuente + ": " + e.getMessage());
         }
     }
 
@@ -213,16 +213,16 @@ public class Main {
         for (String muni : MUNICIPIOS_MURCIA) {
             Pattern p = Pattern.compile("\\b" + Pattern.quote(muni) + "\\b", Pattern.CASE_INSENSITIVE);
             if (p.matcher(texto).find()) {
-                if (muni.equalsIgnoreCase("Aguilas")) return "Águilas";
-                if (muni.equalsIgnoreCase("Mazarron")) return "Mazarrón";
-                if (muni.equalsIgnoreCase("La Union")) return "La Unión";
-                if (muni.equalsIgnoreCase("Cehegin")) return "Cehegín";
-                if (muni.equalsIgnoreCase("Abaran")) return "Abarán";
-                if (muni.equalsIgnoreCase("Los Alcazares")) return "Los Alcázares";
+                if (muni.equalsIgnoreCase("Aguilas")) return "Ãguilas";
+                if (muni.equalsIgnoreCase("Mazarron")) return "MazarrÃ³n";
+                if (muni.equalsIgnoreCase("La Union")) return "La UniÃ³n";
+                if (muni.equalsIgnoreCase("Cehegin")) return "CehegÃ­n";
+                if (muni.equalsIgnoreCase("Abaran")) return "AbarÃ¡n";
+                if (muni.equalsIgnoreCase("Los Alcazares")) return "Los AlcÃ¡zares";
                 return muni;
             }
         }
-        return "Región de Murcia";
+        return "RegiÃ³n de Murcia";
     }
 
     private static String detectarFecha(String texto) {
@@ -237,9 +237,9 @@ public class Main {
 
     private static String detectarModalidad(String titulo, String defecto) {
         String lower = titulo.toLowerCase();
-        if (lower.contains("triatl")) return "Triatlón";
-        if (lower.contains("duatl")) return "Duatlón";
-        if (lower.contains("trail") || lower.contains("montaña") || lower.contains("cxm")) return "Trail";
+        if (lower.contains("triatl")) return "TriatlÃ³n";
+        if (lower.contains("duatl")) return "DuatlÃ³n";
+        if (lower.contains("trail") || lower.contains("montaÃ±a") || lower.contains("cxm")) return "Trail";
         return defecto;
     }
 }
