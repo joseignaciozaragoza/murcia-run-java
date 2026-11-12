@@ -252,17 +252,17 @@
             "calendario deportivo"
         ]);
         function normalizarTexto(valor) {
-            return String(valor || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+            return String(valor || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
                 .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
         }
         function esEventoValido(c) {
-            const nombre = String(c?.nombre || "").replace(/\\s+/g, " ").trim();
+            const nombre = String(c?.nombre || "").replace(/\s+/g, " ").trim();
             const normalizado = normalizarTexto(nombre);
             if (nombre.length < 6 || nombre.length > 180 || TITULOS_GENERICOS.has(normalizado)) return false;
             if (TEXTOS_NO_EVENTO.some(t => normalizado.includes(normalizarTexto(t)))) return false;
             const url = String(c?.url_inscripcion || c?.url || "");
-            if (!/^https?:\\/\\//i.test(url)) return false;
-            if (/\\/(soporte|support|ticket|organizador|privacidad|privacy|cookies|contacto|login)(\\/|$)/i.test(url)) return false;
+            if (!/^https?:\/\//i.test(url)) return false;
+            if (/\/(soporte|support|ticket|organizador|privacidad|privacy|cookies|contacto|login)(\/|$)/i.test(url)) return false;
             return true;
         }
         function escaparHtml(value) {

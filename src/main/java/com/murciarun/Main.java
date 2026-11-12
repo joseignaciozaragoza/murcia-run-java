@@ -67,7 +67,13 @@ public class Main {
         m.put("jul", 7); m.put("julio", 7);
         m.put("ago", 8); m.put("agosto", 8);
         m.put("sep", 9); m.put("sept", 9); m.put("septiembre", 9);
-        m.put("oct", 10    public static void main(String[] args) {
+        m.put("oct", 10); m.put("octubre", 10);
+        m.put("nov", 11); m.put("noviembre", 11);
+        m.put("dic", 12); m.put("diciembre", 12);
+        return m;
+    }
+
+    public static void main(String[] args) {
         try (InputStream serviceAccount = obtenerCredencialFirebase()) {
             System.out.println("Conectando con Firebase...");
             FirebaseOptions options = FirebaseOptions.builder()
@@ -82,7 +88,7 @@ public class Main {
             System.out.println("Iniciando rastreo de portales deportivos...");
             ArrayList carreras = extraerTodasLasCarreras();
 
-            // Si una web falla, no se vacía Firestore ni se sustituyen los datos por cero eventos.
+            // Protege Firestore ante bloqueos, cambios de web o resultados incompletos.
             if (carreras.size() < 5) {
                 throw new IllegalStateException("Solo se han encontrado " + carreras.size()
                         + " eventos válidos. Se conservan los datos actuales de Firestore.");
@@ -99,7 +105,7 @@ public class Main {
                 String nombre = (String) carrera.get("nombre");
                 if (urlInscripcion == null || urlInscripcion.isEmpty() || !esTituloValido(nombre)) continue;
 
-                // Conserva el ID histórico para actualizar sin duplicar los documentos.
+                // Mantiene el ID anterior para actualizar sin duplicar documentos.
                 String docId = "carrera_" + Math.abs((long) urlInscripcion.hashCode());
                 batch.set(db.collection("carreras").document(docId), carrera, SetOptions.merge());
                 pendientes++;
@@ -136,13 +142,6 @@ public class Main {
         return new FileInputStream("serviceAccountKey.json");
     }
 
-) {
-            System.err.println("Error general: " + e.getMessage());
-            e.printStackTrace();
-            System.exit(1);
-        }
-    }
-
     private static ArrayList extraerTodasLasCarreras() {
         LinkedHashMap mapaUnico = new LinkedHashMap();
         HashSet nombresVistos = new HashSet();
@@ -170,7 +169,7 @@ public class Main {
     }
 
     private static void rastrearRockTheSport(LinkedHashMap mapaUnico, HashSet nombresVistos) {
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
         int antes = mapaUnico.size();
 
         String[] endpointsApi = new String[]{
@@ -224,7 +223,7 @@ public class Main {
                     .timeout(15000)
                     .get();
 
-            LocalDate hoy = LocalDate.now();
+            LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
             int detallesConsultados = 0;
 
             for (Element a : doc.select("a[href]")) {
