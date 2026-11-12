@@ -39,7 +39,7 @@ public class Main {
     private static final List TEXTOS_BASURA = Arrays.asList(
             "inscríbete", "inscribete", "inscribirme", "inscripción", "inscripcion",
             "inscritos", "lista de espera", "el organizador", "listado de",
-            "reglamento", "resultados", "clasificaciones", "ver más", "leer más",
+            "directo", "cronometraje", "servicios", "quienes somos", "blog", "reglamento", "resultados", "clasificaciones", "ver más", "leer más",
             "entradas recientes", "calendario", "inicio", "contacto", "aviso legal",
             "política de privacidad", "cookies", "noticias", "más info", "mas info",
             "circulares", "normativa", "ranking", "escuelas", "federación", "federacion",
@@ -127,9 +127,9 @@ public class Main {
 
         // 3. Asuspuestos
         rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto",
-                new String[]{"/evento", "/carrera", "/inscripcion", "asuspuestos."}, false);
+                new String[]{"/evento", "/carrera", "/inscripcion", "/prueba"}, false);
         rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.com/eventos", "Asuspuestos", "Asfalto",
-                new String[]{"/evento", "/carrera", "/inscripcion", "asuspuestos."}, false);
+                new String[]{"/evento", "/carrera", "/inscripcion", "/prueba"}, false);
 
         // 4. RockTheSport
         rastrearRockTheSport(mapaUnico, nombresVistos);
@@ -205,7 +205,7 @@ public class Main {
                     hrefLower.contains("twitter.com") || hrefLower.contains("whatsapp.com") ||
                     hrefLower.contains("mailto:") || hrefLower.contains("javascript:") ||
                     hrefLower.contains("inscritos") || hrefLower.contains("espera") ||
-                    hrefLower.contains("resultado") || hrefLower.contains("clasificacion") ||
+                    hrefLower.contains("resultado") || hrefLower.contains("clasificacion") || hrefLower.endsWith("/directo") || hrefLower.contains("/directo/") || hrefLower.contains("/servicios") || hrefLower.contains("/contacto") ||
                     hrefLower.endsWith(".pdf")) continue;
 
                 boolean coincidePatron = false;
