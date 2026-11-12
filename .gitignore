@@ -1,13 +1,20 @@
-# No subir claves privadas ni credenciales secretas de Firebase
+# Credenciales privadas de Firebase
 serviceAccountKey.json
-*.json
+*.pem
+*.p12
+*.key
+.env
+.env.*
 
-# Archivos de compilación de Maven e IntelliJ
+# Maven / Java
 target/
-.idea/
-*.iml
 *.class
 
-# Archivos del sistema operativo
+# IntelliJ / sistema operativo
+.idea/
+*.iml
 .DS_Store
 Thumbs.db
+
+# Firebase local
+.firebase/

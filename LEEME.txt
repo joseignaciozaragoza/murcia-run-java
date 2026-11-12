@@ -1,0 +1,56 @@
+MURCIARUN - PROYECTO
+====================
+
+Web Firebase: https://murcia-run.web.app/
+Repositorio: https://github.com/joseignaciozaragoza/murcia-run-java
+Proyecto Firebase: murcia-run
+
+ESTRUCTURA
+----------
+public/index.html                    Página publicada por Firebase Hosting.
+src/main/java/com/murciarun/Main.java Recolector y sincronización Firestore.
+.github/workflows/scraper.yml        Actualización automática diaria.
+.github/workflows/verify.yml         Compilación automática en Pull Requests.
+firebase.json                        Configuración Firebase Hosting.
+.firebaserc                          Proyecto Firebase seleccionado.
+pom.xml                              Dependencias y compilación Maven.
+
+ACTUALIZACIÓN AUTOMÁTICA
+------------------------
+GitHub Actions ejecuta el recolector cada día a las 06:00 UTC y permite lanzarlo a mano.
+La hora del cron está expresada en UTC; cambia respecto a la hora peninsular según el
+horario de verano/invierno.
+
+CREDENCIAL DE FIREBASE EN GITHUB
+--------------------------------
+1. Crea una cuenta de servicio dedicada en Google Cloud / Firebase, con permisos para
+   escribir en la colección Firestore "carreras".
+2. Codifica el JSON en Base64, sin publicarlo:
+   - Linux/macOS: base64 -w 0 serviceAccountKey.json
+   - PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes("serviceAccountKey.json"))
+3. En GitHub abre Settings > Secrets and variables > Actions.
+4. Crea/actualiza el secreto FIREBASE_SERVICE_ACCOUNT_BASE64.
+5. Ejecuta la acción desde Actions y revisa su resultado.
+
+Para ejecutar localmente puedes definir GOOGLE_APPLICATION_CREDENTIALS con la ruta al JSON,
+o dejar serviceAccountKey.json en la raíz del proyecto. El fichero se excluye por .gitignore.
+
+PUBLICAR LA WEB
+---------------
+Desde PowerShell, en la carpeta raíz:
+  firebase deploy --only hosting
+
+SINCRONIZACIÓN SEGURA
+---------------------
+- Se rechazan títulos y enlaces de soporte, organizadores, privacidad y navegación.
+- Nunca se vacía Firestore antes del rastreo.
+- Si no hay resultados válidos o falla una fuente, se conservan los datos previos.
+- La limpieza de eventos obsoletos solo se realiza con rastreo completo y suficientes resultados.
+- La web aplica otro filtro para ocultar fichas antiguas inválidas.
+
+SEGURIDAD
+---------
+No subas serviceAccountKey.json ni claves privadas al repositorio.
+La configuración Firebase del HTML no es la clave privada de servidor.
+Revisa las reglas de Firestore: permite solo la lectura pública que necesites y restringe
+las escrituras a usuarios/servicios autorizados.

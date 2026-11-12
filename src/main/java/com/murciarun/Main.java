@@ -13,9 +13,13 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
+import java.io.ByteArrayInputStream;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import com.google.cloud.firestore.WriteBatch;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -43,7 +47,11 @@ public class Main {
             "entradas recientes", "calendario", "inicio", "contacto", "aviso legal",
             "política de privacidad", "cookies", "noticias", "más info", "mas info",
             "circulares", "normativa", "ranking", "escuelas", "federación", "federacion",
-            "consultar inscripción", "consultar inscripcion", "modificar inscripción"
+            "consultar inscripción", "consultar inscripcion", "modificar inscripción",
+            "ticket de soporte", "ticket", "soporte", "support", "organizadores", "organizer",
+            "organizers", "privacidad", "privacy", "protección de datos", "proteccion de datos",
+            "política de privacidad", "politica de privacidad", "aviso legal", "política de cookies",
+            "politica de cookies", "home", "login", "registro", "más información", "mas informacion"
     );
 
     private static final Map MESES = crearMapaMeses();
@@ -59,17 +67,9 @@ public class Main {
         m.put("jul", 7); m.put("julio", 7);
         m.put("ago", 8); m.put("agosto", 8);
         m.put("sep", 9); m.put("sept", 9); m.put("septiembre", 9);
-        m.put("oct", 10); m.put("octubre", 10);
-        m.put("nov", 11); m.put("noviembre", 11);
-        m.put("dic", 12); m.put("diciembre", 12);
-        return m;
-    }
-
-    public static void main(String[] args) {
-        try {
+        m.put("oct", 10    public static void main(String[] args) {
+        try (InputStream serviceAccount = obtenerCredencialFirebase()) {
             System.out.println("Conectando con Firebase...");
-            InputStream serviceAccount = new FileInputStream("serviceAccountKey.json");
-
             FirebaseOptions options = FirebaseOptions.builder()
                     .setCredentials(GoogleCredentials.fromStream(serviceAccount))
                     .build();
@@ -79,32 +79,64 @@ public class Main {
             }
 
             Firestore db = FirestoreClient.getFirestore();
-
-            System.out.println("Limpiando registros antiguos en Firestore...");
-            for (QueryDocumentSnapshot doc : db.collection("carreras").get().get().getDocuments()) {
-                doc.getReference().delete().get();
-            }
-
-            System.out.println("Iniciando rastreo limpio de los 4 portales...");
+            System.out.println("Iniciando rastreo de portales deportivos...");
             ArrayList carreras = extraerTodasLasCarreras();
 
-            System.out.println("Guardando " + carreras.size() + " competiciones unicas en Firebase...");
+            // Si una web falla, no se vacía Firestore ni se sustituyen los datos por cero eventos.
+            if (carreras.size() < 5) {
+                throw new IllegalStateException("Solo se han encontrado " + carreras.size()
+                        + " eventos válidos. Se conservan los datos actuales de Firestore.");
+            }
+
+            System.out.println("Sincronizando " + carreras.size() + " eventos válidos...");
+            WriteBatch batch = db.batch();
+            int pendientes = 0;
+            int guardados = 0;
+
             for (Object obj : carreras) {
                 HashMap carrera = (HashMap) obj;
                 String urlInscripcion = (String) carrera.get("url_inscripcion");
-                if (urlInscripcion != null && !urlInscripcion.isEmpty()) {
-                    String docId = "carrera_" + Math.abs(urlInscripcion.hashCode());
-                    db.collection("carreras")
-                            .document(docId)
-                            .set(carrera, SetOptions.merge())
-                            .get();
+                String nombre = (String) carrera.get("nombre");
+                if (urlInscripcion == null || urlInscripcion.isEmpty() || !esTituloValido(nombre)) continue;
+
+                // Conserva el ID histórico para actualizar sin duplicar los documentos.
+                String docId = "carrera_" + Math.abs((long) urlInscripcion.hashCode());
+                batch.set(db.collection("carreras").document(docId), carrera, SetOptions.merge());
+                pendientes++;
+                guardados++;
+
+                if (pendientes >= 400) {
+                    batch.commit().get();
+                    batch = db.batch();
+                    pendientes = 0;
                 }
             }
 
-            System.out.println("Proceso finalizado con exito. Total sincronizado: " + carreras.size());
-            System.exit(0);
-
+            if (pendientes > 0) batch.commit().get();
+            System.out.println("Proceso finalizado. Eventos sincronizados: " + guardados
+                    + ". No se han borrado registros antiguos preventivamente.");
         } catch (Exception e) {
+            System.err.println("Error general: " + e.getMessage());
+            e.printStackTrace();
+            System.exit(1);
+        }
+    }
+
+    private static InputStream obtenerCredencialFirebase() throws Exception {
+        String base64 = System.getenv("FIREBASE_SERVICE_ACCOUNT_BASE64");
+        if (base64 != null && !base64.trim().isEmpty()) {
+            return new ByteArrayInputStream(Base64.getDecoder().decode(base64.trim()));
+        }
+        String json = System.getenv("FIREBASE_SERVICE_ACCOUNT_JSON");
+        if (json != null && !json.trim().isEmpty()) {
+            return new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
+        }
+        String ruta = System.getenv("GOOGLE_APPLICATION_CREDENTIALS");
+        if (ruta != null && !ruta.trim().isEmpty()) return new FileInputStream(ruta);
+        return new FileInputStream("serviceAccountKey.json");
+    }
+
+) {
             System.err.println("Error general: " + e.getMessage());
             e.printStackTrace();
             System.exit(1);
@@ -117,7 +149,7 @@ public class Main {
 
         // 1. Alcanza Tu Meta
         rastrearPortal(mapaUnico, nombresVistos, "https://www.alcanzatumeta.es/", "Alcanza Tu Meta", "Asfalto",
-                new String[]{"/evento", "/carrera", "/prueba", "id=", "alcanzatumeta.es/"}, false);
+                new String[]{"/evento/", "/carrera/", "/prueba/", "id="}, false);
 
         // 2. TriMurcia
         rastrearPortal(mapaUnico, nombresVistos, "https://trimurcia.es/", "TriMurcia", "Triatlón",
@@ -205,7 +237,13 @@ public class Main {
                     hrefLower.contains("twitter.com") || hrefLower.contains("whatsapp.com") ||
                     hrefLower.contains("mailto:") || hrefLower.contains("javascript:") ||
                     hrefLower.contains("inscritos") || hrefLower.contains("espera") ||
-                    hrefLower.contains("resultado") || hrefLower.contains("clasificacion") || hrefLower.endsWith("/directo") || hrefLower.contains("/directo/") || hrefLower.contains("/servicios") || hrefLower.contains("/contacto") ||
+                    hrefLower.contains("resultado") || hrefLower.contains("clasificacion") ||
+                    hrefLower.contains("/soporte") || hrefLower.contains("/support") ||
+                    hrefLower.contains("/ticket") || hrefLower.contains("/organizador") ||
+                    hrefLower.contains("/privacidad") || hrefLower.contains("/privacy") ||
+                    hrefLower.contains("/cookies") || hrefLower.contains("/politica") ||
+                    hrefLower.contains("/aviso-legal") || hrefLower.contains("/login") ||
+                    hrefLower.endsWith("/directo") || hrefLower.contains("/directo/") || hrefLower.contains("/servicios") || hrefLower.contains("/contacto") ||
                     hrefLower.endsWith(".pdf")) continue;
 
                 boolean coincidePatron = false;
@@ -403,30 +441,101 @@ public class Main {
     }
 
     private static boolean esTituloValido(String titulo) {
-        if (titulo == null || titulo.length() < 6) return false;
-        String lower = titulo.toLowerCase().trim();
+        if (titulo == null) return false;
+        String limpio = titulo.replaceAll("\\s+", " ").trim();
+        if (limpio.length() < 6 || limpio.length() > 180) return false;
+        String lower = normalizarTexto(limpio);
+        if (lower.isEmpty()) return false;
+
         for (Object obj : TEXTOS_BASURA) {
-            String basura = (String) obj;
-            if (lower.equals(basura) || lower.contains(basura)) return false;
+            String basura = normalizarTexto((String) obj);
+            if (!basura.isEmpty() && lower.contains(basura)) return false;
         }
-        return true;
+
+        Set genericos = new HashSet(Arrays.asList(
+                "running", "triatlon", "duatlon", "acuatlon", "natacion", "atletismo",
+                "asfalto", "trail", "carreras", "carrera", "eventos", "evento",
+                "pruebas deportivas", "eventos deportivos", "calendario deportivo"));
+        return !genericos.contains(lower);
+    }
+
+    private static String normalizarTexto(String texto) {
+        if (texto == null) return "";
+        String normalizado = java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD);
+        return normalizado.replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", " ").trim();
     }
 
     private static String detectarMunicipio(String texto) {
-        for (Object obj : MUNICIPIOS_MURCIA) {
-            String muni = (String) obj;
-            Pattern p = Pattern.compile("\\b" + Pattern.quote(muni) + "\\b", Pattern.CASE_INSENSITIVE);
-            if (p.matcher(texto).find()) {
-                if (muni.equalsIgnoreCase("Aguilas")) return "Águilas";
-                if (muni.equalsIgnoreCase("Mazarron")) return "Mazarrón";
-                if (muni.equalsIgnoreCase("La Union")) return "La Unión";
-                if (muni.equalsIgnoreCase("Cehegin")) return "Cehegín";
-                if (muni.equalsIgnoreCase("Abaran")) return "Abarán";
-                if (muni.equalsIgnoreCase("Los Alcazares")) return "Los Alcázares";
-                if (muni.equalsIgnoreCase("Torrepacheco")) return "Torre-Pacheco";
-                if (muni.equalsIgnoreCase("Portman")) return "Portmán";
-                return muni;
-            }
+        if (texto == null) return "Región de Murcia";
+        String normalizado = " " + normalizarTexto(texto) + " ";
+
+        LinkedHashMap alias = new LinkedHashMap();
+        alias.put("san pedro del pinatar", "San Pedro del Pinatar");
+        alias.put("caravaca de la cruz", "Caravaca de la Cruz");
+        alias.put("las torres de cotillas", "Las Torres de Cotillas");
+        alias.put("alhama de murcia", "Alhama de Murcia");
+        alias.put("molina de segura", "Molina de Segura");
+        alias.put("puerto lumbreras", "Puerto Lumbreras");
+        alias.put("torre pacheco", "Torre-Pacheco");
+        alias.put("los alcazares", "Los Alcázares");
+        alias.put("fuente alamo", "Fuente Álamo");
+        alias.put("villanueva del rio segura", "Villanueva del Río Segura");
+        alias.put("aguilas", "Águilas");
+        alias.put("calabardina", "Águilas");
+        alias.put("los arejos", "Águilas");
+        alias.put("cuesta de gos", "Águilas");
+        alias.put("cope", "Águilas");
+        alias.put("mazarron", "Mazarrón");
+        alias.put("la union", "La Unión");
+        alias.put("cehegin", "Cehegín");
+        alias.put("abaran", "Abarán");
+        alias.put("portman", "Portmán");
+        alias.put("cabo de palos", "Cartagena");
+        alias.put("la manga", "Cartagena");
+        alias.put("el algar", "Cartagena");
+        alias.put("pozo estrecho", "Cartagena");
+        alias.put("roldan", "Torre-Pacheco");
+        alias.put("sucina", "Murcia");
+        alias.put("la alberca", "Murcia");
+        alias.put("sangonera", "Murcia");
+        alias.put("el palmar", "Murcia");
+        alias.put("lorca", "Lorca");
+        alias.put("cartagena", "Cartagena");
+        alias.put("murcia", "Murcia");
+        alias.put("alcantarilla", "Alcantarilla");
+        alias.put("cieza", "Cieza");
+        alias.put("yecla", "Yecla");
+        alias.put("jumilla", "Jumilla");
+        alias.put("totana", "Totana");
+        alias.put("san javier", "San Javier");
+        alias.put("archena", "Archena");
+        alias.put("mula", "Mula");
+        alias.put("santomera", "Santomera");
+        alias.put("ceuti", "Ceutí");
+        alias.put("bullas", "Bullas");
+        alias.put("beniel", "Beniel");
+        alias.put("calasparra", "Calasparra");
+        alias.put("fortuna", "Fortuna");
+        alias.put("moratalla", "Moratalla");
+        alias.put("blanca", "Blanca");
+        alias.put("librilla", "Librilla");
+        alias.put("pliego", "Pliego");
+        alias.put("ricote", "Ricote");
+        alias.put("ojos", "Ojós");
+        alias.put("ulea", "Ulea");
+        alias.put("alguazas", "Alguazas");
+        alias.put("lorqui", "Lorquí");
+        alias.put("abanilla", "Abanilla");
+        alias.put("albudeite", "Albudeite");
+        alias.put("aledo", "Aledo");
+        alias.put("campos del rio", "Campos del Río");
+
+        List claves = new ArrayList(alias.keySet());
+        claves.sort((a, b) -> ((String) b).length() - ((String) a).length());
+        for (Object obj : claves) {
+            String clave = (String) obj;
+            if (normalizado.contains(" " + clave + " ")) return (String) alias.get(clave);
         }
         return "Región de Murcia";
     }
@@ -437,6 +546,8 @@ public class Main {
         if (lower.contains("duatl")) return "Duatlón";
         if (lower.contains("acuatl")) return "Acuatlón";
         if (lower.contains("trail") || lower.contains("montaña") || lower.contains("cxm")) return "Trail";
+        if (lower.contains("natación") || lower.contains("natacion") || lower.contains("travesía") || lower.contains("travesia")) return "Natación";
+        if (lower.contains("atletismo") || lower.contains("pista")) return "Atletismo";
         return defecto;
     }
 }
