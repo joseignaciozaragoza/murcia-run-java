@@ -85,31 +85,24 @@ public class Main {
     private static List> extraerTodasLasCarreras() {
         Map<String, Map<String, Object>> mapaUnico = new LinkedHashMap<>();
 
-        // 1. Alcanza Tu Meta
         rastrearPortal(mapaUnico, "https://www.alcanzatumeta.es/carreras.php", "Alcanza Tu Meta", "Asfalto",
                 new String[]{"/evento", "/carrera", "id="});
 
-        // 2. Cruzando la Meta
         rastrearPortal(mapaUnico, "https://www.cruzandolameta.es/carreras/", "Cruzando la Meta", "Asfalto",
                 new String[]{"/ver/", "/carrera/", "/evento/"});
 
-        // 3. Dorsal21
         rastrearPortal(mapaUnico, "https://www.dorsal21.com/eventos/", "Dorsal21", "Asfalto",
                 new String[]{"/evento/", "/carrera/"});
 
-        // 4. FAMU (Calendario y Ruta/Trail)
         rastrearPortal(mapaUnico, "https://www.famu.es/calendario/", "FAMU", "Asfalto",
                 new String[]{"/competicion", "/evento", "/calendario/", "2026", "2027"});
 
-        // 5. Asuspuestos
         rastrearPortal(mapaUnico, "https://www.asuspuestos.com/eventos", "Asuspuestos", "Asfalto",
                 new String[]{"/evento/", "/carrera/"});
 
-        // 6. TriMurcia (Federación de Triatlón)
         rastrearPortal(mapaUnico, "https://trimurcia.es/calendario/", "TriMurcia", "Triatlón",
                 new String[]{"/evento/", "/prueba/", "/competicion/", "triatlon", "duatlon"});
 
-        // 7. Línea de Salida
         rastrearPortal(mapaUnico, "https://www.lineadesalida.net/", "Línea de Salida", "Asfalto",
                 new String[]{"/carrera/", "/evento/", "/inscripcion/"});
 
@@ -151,7 +144,6 @@ public class Main {
                 String fecha = detectarFecha(titulo + " " + textoCompleto);
                 String modalidad = detectarModalidad(titulo, modalidadPorDefecto);
 
-                // Evitar duplicados por URL
                 if (!mapaUnico.containsKey(href)) {
                     Map<String, Object> c = new HashMap<>();
                     c.put("nombre", titulo);
@@ -234,11 +226,9 @@ public class Main {
     }
 
     private static String detectarFecha(String texto) {
-        // Formato dd/mm/yyyy o dd-mm-yyyy
         Matcher m1 = Pattern.compile("\\b(\\d{1,2}[/\\-]\\d{1,2}[/\\-]\\d{2,4})\\b").matcher(texto);
         if (m1.find()) return m1.group(1);
 
-        // Formato textual: 15 de noviembre de 2026 o 15 nov 2026
         Matcher m2 = Pattern.compile("\\b(\\d{1,2}\\s+(?:de\\s+)?(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*(?:\\s+(?:de\\s+)?\\d{4})?)\\b", Pattern.CASE_INSENSITIVE).matcher(texto);
         if (m2.find()) return m2.group(1);
 
