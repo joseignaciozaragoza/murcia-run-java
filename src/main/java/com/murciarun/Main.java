@@ -131,19 +131,7 @@ public class Main {
             int eliminados = 0;
             for (QueryDocumentSnapshot existente : db.collection("carreras").get().get().getDocuments()) {
                 Object nombreAntiguo = existente.get("nombre");
-                String fechaAntigua = existente.getString("fecha");
-                String municipioAntiguo = existente.getString("municipio");
-                String fuenteAntigua = existente.getString("fuente");
-                boolean datosCompletos = false;
-                try {
-                    LocalDate fecha = LocalDate.parse(fechaAntigua, DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-                    LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
-                    datosCompletos = !fecha.isBefore(hoy) && !fecha.isAfter(hoy.plusYears(3))
-                            && municipioAntiguo != null && MUNICIPIOS_MURCIA.contains(municipioAntiguo);
-                } catch (Exception ignored) { }
-                boolean fuenteObsoleta = "FCRM".equals(fuenteAntigua);
-                if (!(nombreAntiguo instanceof String) || !esTituloValido((String) nombreAntiguo)
-                        || esTituloCorporativo((String) nombreAntiguo) || !datosCompletos || fuenteObsoleta) {
+                if (!(nombreAntiguo instanceof String) || !esTituloValido((String) nombreAntiguo)) {
                     limpieza.delete(existente.getReference());
                     eliminados++;
                     if (eliminados % 400 == 0) { limpieza.commit().get(); limpieza = db.batch(); }
@@ -208,8 +196,9 @@ public class Main {
         // 6. Carreras por montaña: calendario oficial FMRM.
         rastrearCalendarioFMRM(mapaUnico, nombresVistos);
 
-        // 7. Ciclismo: no se rastrea la portada de noticias de FCRM como si fuera un calendario.
-        // Se evita publicar noticias, presentaciones y resultados como competiciones.
+        // 7. Ciclismo regional: noticias y calendarios publicados por FCRM.
+        rastrearPortal(mapaUnico, nombresVistos, "https://www.murciaciclismo.com/", "FCRM", "Ciclismo",
+                new String[]{"memorial", "vuelta", "trofeo", "copa", "escalada", "challenge", "btt", "xco", "ciclocross"}, false);
 
         // 8. Plataformas de inscripción multideporte.
         rastrearRockTheSport(mapaUnico, nombresVistos);
@@ -272,21 +261,6 @@ public class Main {
             if (h1 != null && esTituloValido(h1.text()) && !esTituloPocoDescriptivo(h1.text())) return h1.text().trim();
             return "";
         } catch (Exception e) { return ""; }
-    }
-
-    private static boolean esTituloCorporativo(String titulo) {
-        String n = normalizarTexto(titulo);
-        String[] basura = {
-            "our sport is hyrox", "ours sport is hyrox", "the world series of fitness racing",
-            "codigo de conducta", "code of conduct", "equipment", "hazte voluntario", "volunteer",
-            "formacion", "find my level", "find your level", "affiliate", "affiliation",
-            "rulebook", "rulebooks", "terminos y condiciones", "terms and conditions",
-            "resultados", "clasificaciones", "presentado el", "presentacion", "se lleva el trofeo",
-            "acogera la salida", "calendario", "noticias", "inscribirse", "inscripcion",
-            "official partner", "become a volunteer", "training", "about us", "our story"
-        };
-        for (String palabra : basura) if (n.contains(normalizarTexto(palabra))) return true;
-        return n.length() < 9;
     }
 
     private static boolean esTituloPocoDescriptivo(String titulo) {
@@ -586,13 +560,8 @@ public class Main {
                 }
 
                 // HYROX: no convertir eslóganes, páginas corporativas o enlaces de marca en competiciones.
-                if (fuente.equals("HYROX España")) {
-                    // Solo fichas de competición HYROX con fecha y municipio murciano verificados.
-                    String nombreNormalizado = normalizarTexto(titulo);
-                    if ((!nombreNormalizado.contains("hyrox") && !nombreNormalizado.contains("hyroxx"))
-                            || esTituloCorporativo(titulo) || fechaDetectada == null
-                            || municipio.equals("Región de Murcia") || !MUNICIPIOS_MURCIA.contains(municipio)) continue;
-                }
+                if (fuente.equals("HYROX España") &&
+                        (!normalizarTexto(titulo).contains("hyrox") || fechaDetectada == null || municipio.equals("Región de Murcia"))) continue;
 
                 if (exigirMunicipioMurcia && municipio.equals("Región de Murcia") && !contextoBusqueda.toLowerCase().contains("murcia")) {
                     continue;
@@ -638,11 +607,6 @@ public class Main {
                                          String modalidad,
                                          String imagen) {
         if (mapaUnico.containsKey(href)) return;
-        if (!esTituloValido(titulo) || esTituloCorporativo(titulo) || fechaDetectada == null
-                || fechaDetectada.isBefore(LocalDate.now(ZoneId.of("Europe/Madrid")))
-                || fechaDetectada.isAfter(LocalDate.now(ZoneId.of("Europe/Madrid")).plusYears(3))
-                || municipio == null || municipio.equals("Región de Murcia")
-                || !MUNICIPIOS_MURCIA.contains(municipio)) return;
 
         // Deduplicar tambien por nombre normalizado para no repetir la misma carrera
         String claveNombre = titulo.toLowerCase().replaceAll("[^a-z0-9]", "");
