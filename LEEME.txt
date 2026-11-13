@@ -7,50 +7,81 @@ Proyecto Firebase: murcia-run
 
 ESTRUCTURA
 ----------
-public/index.html                    Página publicada por Firebase Hosting.
+public/index.html                    Página web pública MurciaRun.
 src/main/java/com/murciarun/Main.java Recolector y sincronización Firestore.
-.github/workflows/scraper.yml        Actualización automática diaria.
-.github/workflows/verify.yml         Compilación automática en Pull Requests.
+.github/workflows/scraper.yml        Actualización diaria y tras cambios del scraper.
+.github/workflows/deploy-hosting.yml Publicación automática Firebase Hosting.
+.github/workflows/verify.yml         Compilación Maven en Pull Requests.
 firebase.json                        Configuración Firebase Hosting.
 .firebaserc                          Proyecto Firebase seleccionado.
 pom.xml                              Dependencias y compilación Maven.
 
+FUENTES DEPORTIVAS OFICIALES Y FEDERATIVAS
+------------------------------------------
+- FAMU: Federación de Atletismo de la Región de Murcia.
+  https://www.famu.es/ y https://www.famu.es/calendario-y-resultados/
+- FTRM: Federación de Triatlón de la Región de Murcia.
+  https://trimurcia.es/calendario-2027
+- FMRM: Federación de Montañismo de la Región de Murcia.
+  https://www.fmrm.net/competiciones/competiciones-oficiales-de-carreras-por-montana
+- FNRM: Federación de Natación de la Región de Murcia (aguas abiertas).
+  https://fnrm.es/aguas-abiertas-competiciones/
+- FCRM: Federación de Ciclismo de la Región de Murcia.
+  https://www.murciaciclismo.com/
+- Plataformas complementarias: Alcanza Tu Meta, Asuspuestos y RockTheSport.
+
+Las webs federativas pueden modificar fechas, cancelar pruebas o publicar calendarios nuevos.
+MurciaRun muestra la fecha disponible en la fuente y enlaza a la ficha o calendario de origen.
+
+CARTELES E IMÁGENES
+-------------------
+Cuando la ficha de origen ofrece una imagen asociada al evento, el recolector intenta guardarla
+en el campo imagen de Firestore. La web la utiliza como cartel/imagen principal de la tarjeta.
+Cuando no hay imagen, muestra un icono ilustrativo según la modalidad.
+
 ACTUALIZACIÓN AUTOMÁTICA
 ------------------------
-GitHub Actions ejecuta el recolector cada día a las 06:00 UTC y permite lanzarlo a mano.
-La hora del cron está expresada en UTC; cambia respecto a la hora peninsular según el
-horario de verano/invierno.
+GitHub Actions ejecuta el recolector cada día a las 06:00 UTC y también después de cambios
+del scraper en main. La hora del cron está expresada en UTC y cambia respecto a España con
+el horario de verano/invierno.
 
-CREDENCIAL DE FIREBASE EN GITHUB
---------------------------------
-1. Crea una cuenta de servicio dedicada en Google Cloud / Firebase, con permisos para
-   escribir en la colección Firestore "carreras".
-2. Codifica el JSON en Base64, sin publicarlo:
-   - Linux/macOS: base64 -w 0 serviceAccountKey.json
-   - PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes("serviceAccountKey.json"))
-3. En GitHub abre Settings > Secrets and variables > Actions.
-4. Crea/actualiza el secreto FIREBASE_SERVICE_ACCOUNT_BASE64.
-5. Ejecuta la acción desde Actions y revisa su resultado.
+CONFIGURAR CREDENCIAL FIREBASE EN GITHUB
+----------------------------------------
+El secreto FIREBASE_SERVICE_ACCOUNT_BASE64 se utiliza tanto para Firestore como Hosting.
+La cuenta de servicio debe tener permisos adecuados para escribir en la colección Firestore
+carreras y publicar en Firebase Hosting (Firebase Hosting Admin o permisos equivalentes).
 
-Para ejecutar localmente puedes definir GOOGLE_APPLICATION_CREDENTIALS con la ruta al JSON,
-o dejar serviceAccountKey.json en la raíz del proyecto. El fichero se excluye por .gitignore.
+Para generar Base64 desde PowerShell:
+  [Convert]::ToBase64String([IO.File]::ReadAllBytes("serviceAccountKey.json"))
+
+En GitHub:
+  Settings > Secrets and variables > Actions > New repository secret
+  Nombre: FIREBASE_SERVICE_ACCOUNT_BASE64
+  Valor: cadena Base64 generada arriba.
+
+Nunca subas serviceAccountKey.json al repositorio, ni lo pegues en chats o incidencias.
+Para desarrollo local puedes definir GOOGLE_APPLICATION_CREDENTIALS con la ruta al JSON.
+El archivo de credenciales está excluido por .gitignore.
 
 PUBLICAR LA WEB
 ---------------
-Desde PowerShell, en la carpeta raíz:
-  firebase deploy --only hosting
+Los cambios en public/, firebase.json o .firebaserc dentro de main disparan el workflow
+Publicar MurciaRun en Firebase Hosting. También se puede lanzar manualmente desde GitHub Actions.
 
 SINCRONIZACIÓN SEGURA
 ---------------------
-- Se rechazan títulos y enlaces de soporte, organizadores, privacidad y navegación.
-- Nunca se vacía Firestore antes del rastreo.
-- Si no hay resultados válidos o falla una fuente, se conservan los datos previos.
-- La limpieza de eventos obsoletos solo se realiza con rastreo completo y suficientes resultados.
-- La web aplica otro filtro para ocultar fichas antiguas inválidas.
+- Se rechazan títulos y enlaces de soporte, tickets, organizadores, privacidad y navegación.
+- Firestore no se vacía antes del rastreo.
+- Si no se detectan suficientes eventos válidos, la ejecución falla y conserva los datos.
+- Los documentos existentes se actualizan con sus IDs históricos.
+- Java y la página web aplican filtros para ocultar títulos basura.
+- La fecha del scraper utiliza Europe/Madrid.
 
 SEGURIDAD
 ---------
-No subas serviceAccountKey.json ni claves privadas al repositorio.
-La configuración Firebase del HTML no es la clave privada de servidor.
-Revisa las reglas de Firestore: permite solo la lectura pública que necesites y restringe
-las escrituras a usuarios/servicios autorizados.
+La clave privada incluida en el RAR original debe revocarse en Google Cloud IAM y sustituirse
+por una credencial nueva. La configuración de Firebase que aparece en el HTML es la clave
+pública de cliente, no la credencial privada del servidor.
+
+Revisa las reglas de Firestore: permite la lectura pública solo de los datos que quieras
+enseñar y restringe las escrituras al servicio de sincronización.

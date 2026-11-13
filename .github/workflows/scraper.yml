@@ -2,9 +2,14 @@ name: Actualización diaria MurciaRun
 
 on:
   schedule:
-    # GitHub Actions usa UTC.
     - cron: '0 6 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/main/java/**'
+      - 'pom.xml'
+      - '.github/workflows/scraper.yml'
 
 permissions:
   contents: read
@@ -16,7 +21,7 @@ concurrency:
 jobs:
   ejecutar-bot-java:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Descargar código
         uses: actions/checkout@v5

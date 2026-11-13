@@ -162,10 +162,162 @@ public class Main {
         rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.com/eventos", "Asuspuestos", "Asfalto",
                 new String[]{"/evento", "/carrera", "/inscripcion", "/prueba"}, false);
 
-        // 4. RockTheSport
+        // 4. Atletismo federado: FAMU publica un calendario de competiciones y enlaces de ficha/inscripción.
+        rastrearPortal(mapaUnico, nombresVistos, "https://www.famu.es/", "FAMU", "Asfalto",
+                new String[]{"alcanzatumeta.es/", "/competicion/", "/evento/"}, false);
+        rastrearPortal(mapaUnico, nombresVistos, "https://www.famu.es/calendario-y-resultados/", "FAMU", "Asfalto",
+                new String[]{"alcanzatumeta.es/", "/competicion/", "/evento/"}, false);
+
+        // 5. Triatlón y duatlón regional: calendario oficial FTRM 2027.
+        rastrearCalendarioFTRM(mapaUnico, nombresVistos);
+
+        // 6. Natación en aguas abiertas: calendario oficial FNRM.
+        rastrearCalendarioFNRM(mapaUnico, nombresVistos);
+
+        // 6. Carreras por montaña: calendario oficial FMRM.
+        rastrearCalendarioFMRM(mapaUnico, nombresVistos);
+
+        // 7. Ciclismo regional: noticias y calendarios publicados por FCRM.
+        rastrearPortal(mapaUnico, nombresVistos, "https://www.murciaciclismo.com/", "FCRM", "Ciclismo",
+                new String[]{"memorial", "vuelta", "trofeo", "copa", "escalada", "challenge", "btt", "xco", "ciclocross"}, false);
+
+        // 8. Plataformas de inscripción multideporte.
         rastrearRockTheSport(mapaUnico, nombresVistos);
 
         return new ArrayList(mapaUnico.values());
+    }
+
+    private static String extraerImagenEvento(Element contenedor) {
+        if (contenedor == null) return null;
+        for (Element img : contenedor.select("img")) {
+            String src = img.hasAttr("abs:src") ? img.attr("abs:src") : "";
+            if (src.isEmpty()) src = img.attr("data-src");
+            if (src.isEmpty()) src = img.attr("data-lazy-src");
+            String lower = src.toLowerCase(Locale.ROOT);
+            if ((src.startsWith("https://") || src.startsWith("http://"))
+                    && !lower.contains("logo") && !lower.contains("avatar")
+                    && !lower.contains("icon") && !lower.endsWith(".svg")) {
+                return src;
+            }
+        }
+        return null;
+    }
+
+    private static void rastrearCalendarioFTRM(LinkedHashMap mapaUnico, HashSet nombresVistos) {
+        String url = "https://trimurcia.es/calendario-2027";
+        LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
+        int antes = mapaUnico.size();
+        try {
+            Document doc = Jsoup.connect(url)
+                    .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                    .timeout(18000)
+                    .get();
+
+            for (Element fila : doc.select("tr")) {
+                List<Element> celdas = fila.select("td");
+                if (celdas.size() < 6) continue;
+
+                String mesTexto = normalizarTexto(celdas.get(0).text()).replace(" ", "");
+                if (!MESES.containsKey(mesTexto)) continue;
+                int mes = (Integer) MESES.get(mesTexto);
+
+                Matcher diaMatcher = Pattern.compile("\\d{1,2}").matcher(celdas.get(1).text());
+                if (!diaMatcher.find()) continue;
+                int dia = Integer.parseInt(diaMatcher.group());
+                LocalDate fecha;
+                try { fecha = LocalDate.of(2027, mes, dia); }
+                catch (Exception fechaInvalida) { continue; }
+                if (fecha.isBefore(hoy)) continue;
+
+                String nombre = limpiarTituloCarrera(celdas.get(2).text());
+                if (!esTituloValido(nombre)) continue;
+
+                String municipioTexto = celdas.get(5).text();
+                String municipio = detectarMunicipio(municipioTexto);
+                // No incorporar sedes fuera de la Región ni sedes todavía sin asignar.
+                if (municipio.equals("Región de Murcia")) continue;
+
+                String tipo = normalizarTexto(celdas.get(3).text());
+                String modalidad = tipo.contains("acuatlon") ? "Acuatlón"
+                        : tipo.contains("duatlon") ? "Duatlón" : "Triatlón";
+
+                Element enlace = fila.select("a[href]").first();
+                String destino = enlace != null ? enlace.attr("abs:href") : url;
+                registrarCarrera(mapaUnico, nombresVistos, nombre, destino, "FTRM",
+                        municipio, fecha, modalidad, extraerImagenEvento(fila));
+            }
+            System.out.println("OK -> FTRM añadió " + (mapaUnico.size() - antes) + " pruebas de triatlón/duatlón futuras.");
+        } catch (Exception e) {
+            System.out.println("Aviso FTRM: " + e.getMessage());
+        }
+    }
+
+    private static void rastrearCalendarioFNRM(LinkedHashMap mapaUnico, HashSet nombresVistos) {
+        String url = "https://fnrm.es/aguas-abiertas-competiciones/";
+        LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
+        int antes = mapaUnico.size();
+        try {
+            Document doc = Jsoup.connect(url)
+                    .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                    .timeout(18000)
+                    .get();
+
+            for (Element fila : doc.select("tr")) {
+                List<Element> celdas = fila.select("td");
+                if (celdas.size() < 3) continue;
+
+                String nombre = limpiarTituloCarrera(celdas.get(0).text());
+                if (!esTituloValido(nombre)) continue;
+
+                LocalDate fecha = parsearFecha(celdas.get(1).text(), hoy);
+                if (fecha == null || fecha.isBefore(hoy)) continue;
+
+                String municipio = detectarMunicipio(celdas.get(2).text());
+                Element enlace = fila.select("a[href]").first();
+                String destino = enlace != null ? enlace.attr("abs:href") : url;
+                String imagen = extraerImagenEvento(fila);
+
+                registrarCarrera(mapaUnico, nombresVistos, nombre, destino, "FNRM",
+                        municipio, fecha, "Natación", imagen);
+            }
+            System.out.println("OK -> FNRM añadió " + (mapaUnico.size() - antes) + " travesías futuras.");
+        } catch (Exception e) {
+            System.out.println("Aviso FNRM: " + e.getMessage());
+        }
+    }
+
+    private static void rastrearCalendarioFMRM(LinkedHashMap mapaUnico, HashSet nombresVistos) {
+        String url = "https://www.fmrm.net/competiciones/competiciones-oficiales-de-carreras-por-montana/toda-la-actualidad/2288-calendario-cxm-2027-nueve-citas-con-las-carreras-por-montana-en-la-region-de-murcia";
+        LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
+        int antes = mapaUnico.size();
+        try {
+            Document doc = Jsoup.connect(url)
+                    .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                    .timeout(18000)
+                    .get();
+            String texto = doc.body() != null ? doc.body().text() : "";
+            Pattern patron = Pattern.compile("(?i)(\\d{1,2})\\s+de\\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\\s*[·•\\-:]\\s*([^.;]{4,100})");
+            Matcher matcher = patron.matcher(texto);
+            while (matcher.find()) {
+                try {
+                    int dia = Integer.parseInt(matcher.group(1));
+                    int mes = (Integer) MESES.get(matcher.group(2).toLowerCase(Locale.ROOT));
+                    LocalDate fecha = LocalDate.of(2027, mes, dia);
+                    if (fecha.isBefore(hoy)) continue;
+                    String nombre = matcher.group(3).trim();
+                    int dosPuntos = nombre.indexOf(':');
+                    if (dosPuntos > 0) nombre = nombre.substring(0, dosPuntos).trim();
+                    nombre = limpiarTituloCarrera(nombre);
+                    if (!esTituloValido(nombre)) continue;
+
+                    registrarCarrera(mapaUnico, nombresVistos, nombre, url, "FMRM",
+                            detectarMunicipio(nombre), fecha, "Trail", extraerImagenEvento(doc));
+                } catch (Exception ignored) { }
+            }
+            System.out.println("OK -> FMRM añadió " + (mapaUnico.size() - antes) + " carreras por montaña futuras.");
+        } catch (Exception e) {
+            System.out.println("Aviso FMRM: " + e.getMessage());
+        }
     }
 
     private static void rastrearRockTheSport(LinkedHashMap mapaUnico, HashSet nombresVistos) {
@@ -293,7 +445,8 @@ public class Main {
                 }
 
                 String modalidad = detectarModalidad(titulo, modalidadPorDefecto);
-                registrarCarrera(mapaUnico, nombresVistos, titulo, href, fuente, municipio, fechaDetectada, modalidad);
+                String imagen = extraerImagenEvento(contenedor);
+                registrarCarrera(mapaUnico, nombresVistos, titulo, href, fuente, municipio, fechaDetectada, modalidad, imagen);
             }
             System.out.println("OK -> " + fuente + " (" + urlPortal + ") -> " + mapaUnico.size() + " acumuladas.");
         } catch (Exception e) {
@@ -309,6 +462,18 @@ public class Main {
                                          String municipio,
                                          LocalDate fechaDetectada,
                                          String modalidad) {
+        registrarCarrera(mapaUnico, nombresVistos, titulo, href, fuente, municipio, fechaDetectada, modalidad, null);
+    }
+
+    private static void registrarCarrera(LinkedHashMap mapaUnico,
+                                         HashSet nombresVistos,
+                                         String titulo,
+                                         String href,
+                                         String fuente,
+                                         String municipio,
+                                         LocalDate fechaDetectada,
+                                         String modalidad,
+                                         String imagen) {
         if (mapaUnico.containsKey(href)) return;
 
         // Deduplicar tambien por nombre normalizado para no repetir la misma carrera
@@ -332,6 +497,9 @@ public class Main {
         c.put("fecha", fechaFormateada);
         c.put("orden", ordenTimestamp);
         c.put("modalidad", modalidad);
+        if (imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
+            c.put("imagen", imagen);
+        }
         c.put("actualizado_el", new Date().toString());
         mapaUnico.put(href, c);
     }
@@ -359,36 +527,43 @@ public class Main {
     }
 
     private static LocalDate parsearFecha(String texto, LocalDate hoy) {
+        if (texto == null) return null;
+
+        // Formatos de las fichas FAMU: 15NOV'26, 5/6SEP'26, etc.
+        Matcher compacta = Pattern.compile("(?i)\\b(\\d{1,2})(?:/\\d{1,2})?\\s*(ene|feb|mar|abr|may|jun|jul|ago|sep|sept|oct|nov|dic)(?:[´’'\\s]*(20\\d{2}|\\d{2}))?\\b").matcher(texto);
+        while (compacta.find()) {
+            try {
+                int dia = Integer.parseInt(compacta.group(1));
+                String mesTexto = compacta.group(2).toLowerCase(Locale.ROOT);
+                int mes = (Integer) MESES.get(mesTexto);
+                String anioTexto = compacta.group(3);
+                int anio = anioTexto == null ? hoy.getYear() : Integer.parseInt(anioTexto);
+                if (anio < 100) anio += 2000;
+                if (anioTexto == null && mes < hoy.getMonthValue()) anio++;
+                return LocalDate.of(anio, mes, dia);
+            } catch (Exception ignored) { }
+        }
+
         Matcher m1 = Pattern.compile("\\b(\\d{1,2})[/\\-](\\d{1,2})[/\\-](20\\d{2})\\b").matcher(texto);
         while (m1.find()) {
             try {
-                int dia = Integer.parseInt(m1.group(1));
-                int mes = Integer.parseInt(m1.group(2));
-                int anio = Integer.parseInt(m1.group(3));
-                if (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31) {
-                    return LocalDate.of(anio, mes, dia);
-                }
-            } catch (Exception ignored) {}
+                return LocalDate.of(Integer.parseInt(m1.group(3)),
+                        Integer.parseInt(m1.group(2)), Integer.parseInt(m1.group(1)));
+            } catch (Exception ignored) { }
         }
 
         Matcher m2 = Pattern.compile("\\b(\\d{1,2})\\s+(?:de\\s+)?([a-zA-Záéíóú]+)(?:\\s+(?:de\\s+)?(20\\d{2}))?\\b", Pattern.CASE_INSENSITIVE).matcher(texto);
         while (m2.find()) {
             try {
-                int dia = Integer.parseInt(m2.group(1));
-                String mesStr = m2.group(2).toLowerCase();
+                String mesStr = normalizarTexto(m2.group(2)).replace(" ", "");
                 if (MESES.containsKey(mesStr)) {
                     int mes = (Integer) MESES.get(mesStr);
                     int anio = m2.group(3) != null ? Integer.parseInt(m2.group(3)) : hoy.getYear();
-                    if (m2.group(3) == null && mes < hoy.getMonthValue()) {
-                        anio = hoy.getYear() + 1;
-                    }
-                    if (dia >= 1 && dia <= 31) {
-                        return LocalDate.of(anio, mes, dia);
-                    }
+                    if (m2.group(3) == null && mes < hoy.getMonthValue()) anio++;
+                    return LocalDate.of(anio, mes, Integer.parseInt(m2.group(1)));
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) { }
         }
-
         return null;
     }
 

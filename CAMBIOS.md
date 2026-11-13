@@ -1,18 +1,27 @@
-# MurciaRun — cambios incluidos
+# MurciaRun — actualización visual y de fuentes
 
-- El recolector ya no trata cualquier enlace de Alcanza Tu Meta como evento. Se limita a rutas específicas de pruebas y rechaza rutas de soporte, tickets, organizadores, privacidad, cookies, contacto y navegación.
-- Java y la página web validan los títulos. También se ocultan en la interfaz las fichas basura que ya estaban guardadas en Firestore.
-- Las tarjetas muestran nombre, municipio y fecha. Los datos no detectados se presentan como pendientes de confirmar.
-- Se amplía la detección de municipios y pedanías/localidades, incluidas Calabardina y Los Arejos como localidades de Águilas.
-- Los datos de Firestore se insertan en tarjetas mediante textContent, no como HTML dinámico.
-- Se mantiene el identificador anterior de cada documento para actualizar eventos existentes sin duplicarlos.
-- Firestore se actualiza sin vaciar la colección primero. La limpieza completa se condiciona a un rastreo íntegro y a un mínimo de resultados.
-- Se usa Europe/Madrid para interpretar las fechas del recolector.
-- GitHub Actions ejecuta la sincronización diaria y añade una verificación Maven en Pull Requests.
-- Se incluye configuración versionada para Firebase Hosting en public/.
+## Diseño nuevo
+- Interfaz responsive con identidad visual moderna, cabecera compacta, bloque principal, estadísticas y filtros más claros.
+- Tarjetas de pruebas con imagen o cartel cuando la fuente publica una imagen útil.
+- Cuando no hay cartel, se muestra un icono ilustrativo según modalidad (asfalto, trail, triatlón, duatlón, natación, atletismo o ciclismo).
+- Las fichas mantienen nombre, localidad, fecha, procedencia y enlace a la información oficial.
+- La página valida los títulos antes de renderizarlos y escapa el texto para evitar inyección HTML.
 
-## Seguridad
-El archivo serviceAccountKey.json no se incluye. La clave privada que venía en el RAR debe revocarse en Google Cloud IAM y sustituirse por una nueva. Guarda la nueva credencial en GitHub Secrets como FIREBASE_SERVICE_ACCOUNT_BASE64.
+## Fuentes oficiales/federativas incorporadas
+- FAMU: calendario de atletismo y Running Challenge / Trail Tour.
+- FTRM: calendario provisional de triatlón y duatlón 2027.
+- FMRM: calendario de carreras por montaña 2027.
+- FNRM: calendario regional de aguas abiertas.
+- FCRM: web federativa de ciclismo y novedades de sus competiciones.
+- Se conservan Alcanza Tu Meta, Asuspuestos y RockTheSport como fuentes complementarias.
 
-## Comprobaciones
-Java y JavaScript se sometieron a comprobaciones sintácticas locales. La compilación Maven real se ejecutará en el workflow de verificación al abrir este Pull Request.
+## Recolector y Firebase
+- Las imágenes disponibles en las tarjetas fuente se guardan como campo imagen en Firestore.
+- FTRM y FNRM se leen desde las tablas oficiales.
+- FMRM se consulta desde su calendario federativo.
+- El recolector nunca vacía la colección antes de buscar eventos.
+- Si obtiene menos de cinco pruebas válidas, termina sin sustituir los datos ya guardados.
+- GitHub Actions ejecuta la compilación, la sincronización y la publicación de Firebase Hosting.
+
+## Seguridad y despliegue
+El secreto FIREBASE_SERVICE_ACCOUNT_BASE64 se utiliza para las tareas de Firebase. La credencial debe tener permisos Firestore y Hosting. No se incluye ninguna clave privada en el repositorio.
