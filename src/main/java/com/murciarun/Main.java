@@ -213,13 +213,15 @@ public class Main {
                     .timeout(18000)
                     .get();
 
+            String mesActual = null;
             for (Element fila : doc.select("tr")) {
                 List<Element> celdas = fila.select("td");
                 if (celdas.size() < 6) continue;
 
                 String mesTexto = normalizarTexto(celdas.get(0).text()).replace(" ", "");
-                if (!MESES.containsKey(mesTexto)) continue;
-                int mes = (Integer) MESES.get(mesTexto);
+                if (MESES.containsKey(mesTexto)) mesActual = mesTexto;
+                if (mesActual == null) continue;
+                int mes = (Integer) MESES.get(mesActual);
 
                 Matcher diaMatcher = Pattern.compile("\\d{1,2}").matcher(celdas.get(1).text());
                 if (!diaMatcher.find()) continue;
@@ -295,24 +297,33 @@ public class Main {
                     .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
                     .timeout(18000)
                     .get();
-            String texto = doc.body() != null ? doc.body().text() : "";
-            Pattern patron = Pattern.compile("(?i)(\\d{1,2})\\s+de\\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\\s*[·•\\-:]\\s*([^.;]{4,100})");
-            Matcher matcher = patron.matcher(texto);
-            while (matcher.find()) {
-                try {
-                    int dia = Integer.parseInt(matcher.group(1));
-                    int mes = (Integer) MESES.get(matcher.group(2).toLowerCase(Locale.ROOT));
-                    LocalDate fecha = LocalDate.of(2027, mes, dia);
-                    if (fecha.isBefore(hoy)) continue;
-                    String nombre = matcher.group(3).trim();
-                    int dosPuntos = nombre.indexOf(':');
-                    if (dosPuntos > 0) nombre = nombre.substring(0, dosPuntos).trim();
-                    nombre = limpiarTituloCarrera(nombre);
-                    if (!esTituloValido(nombre)) continue;
+            Pattern patron = Pattern.compile("(?i)\\b(\\d{1,2})\\s+de\\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\\s*[·•\\-:]\\s*([^.;]{4,100})");
+            // Procesar cada párrafo/lista por separado para no mezclar el título de varias carreras.
+            LinkedHashSet<String> fragmentos = new LinkedHashSet<>();
+            for (Element item : doc.select("article p, .item-page p, .entry-content p, li, tr")) {
+                String linea = item.text().trim();
+                if (!linea.isEmpty()) fragmentos.add(linea);
+            }
+            if (fragmentos.isEmpty() && doc.body() != null) fragmentos.add(doc.body().text());
 
-                    registrarCarrera(mapaUnico, nombresVistos, nombre, url, "FMRM",
-                            detectarMunicipio(nombre), fecha, "Trail", extraerImagenEvento(doc));
-                } catch (Exception ignored) { }
+            for (String linea : fragmentos) {
+                Matcher matcher = patron.matcher(linea);
+                while (matcher.find()) {
+                    try {
+                        int dia = Integer.parseInt(matcher.group(1));
+                        int mes = (Integer) MESES.get(matcher.group(2).toLowerCase(Locale.ROOT));
+                        LocalDate fecha = LocalDate.of(2027, mes, dia);
+                        if (fecha.isBefore(hoy)) continue;
+                        String nombre = matcher.group(3).trim();
+                        int dosPuntos = nombre.indexOf(':');
+                        if (dosPuntos > 0) nombre = nombre.substring(0, dosPuntos).trim();
+                        nombre = limpiarTituloCarrera(nombre);
+                        if (!esTituloValido(nombre)) continue;
+
+                        registrarCarrera(mapaUnico, nombresVistos, nombre, url, "FMRM",
+                                detectarMunicipio(linea), fecha, "Trail");
+                    } catch (Exception ignored) { }
+                }
             }
             System.out.println("OK -> FMRM añadió " + (mapaUnico.size() - antes) + " carreras por montaña futuras.");
         } catch (Exception e) {
@@ -569,15 +580,26 @@ public class Main {
 
     private static Element obtenerContenedorFicha(Element a) {
         Element actual = a.parent();
-        for (int i = 0; i < 4 && actual != null; i++) {
+        Element mejorCandidato = a.parent();
+        for (int i = 0; i < 8 && actual != null; i++) {
             String tag = actual.tagName();
+            String clase = actual.className().toLowerCase(Locale.ROOT);
+            String texto = actual.text().trim();
+            int titulos = actual.select("h1, h2, h3, h4, h5, .titulo, .title, .event-title, .entry-title, .elementor-heading-title").size();
+
             if (tag.equals("tr") || tag.equals("article") || tag.equals("li") ||
-                actual.className().toLowerCase().matches(".*(card|event|carrera|item|prueba|row|box).*")) {
+                clase.matches(".*(card|event|carrera|item|prueba|row|box).*")) {
                 return actual;
+            }
+
+            // FAMU utiliza contenedores WordPress/Elementor: un bloque corto con un solo
+            // encabezado suele corresponder a la ficha que contiene el enlace de reglamento.
+            if (titulos == 1 && texto.length() <= 900) {
+                mejorCandidato = actual;
             }
             actual = actual.parent();
         }
-        return a.parent();
+        return mejorCandidato;
     }
 
     private static String extraerTituloReal(Element a, Element contenedor, String textoEnlace) {
@@ -596,7 +618,7 @@ public class Main {
         }
 
         if (contenedor != null) {
-            for (Element heading : contenedor.select("h1, h2, h3, h4, .titulo, .title, strong, td:first-child")) {
+            for (Element heading : contenedor.select("h1, h2, h3, h4, h5, .titulo, .title, .event-title, .entry-title, .elementor-heading-title, strong, td:first-child")) {
                 String cand = heading.text().trim();
                 String candLower = cand.toLowerCase();
                 boolean candBasura = false;
