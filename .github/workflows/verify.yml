@@ -18,5 +18,21 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: maven
-      - name: Compilar proyecto
+      - name: Compilar proyecto Java
         run: mvn --batch-mode --no-transfer-progress clean package
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validar JavaScript de la página web
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const html = fs.readFileSync('public/index.html', 'utf8');
+          const match = html.match(/<script\\s+type=["']module["'][^>]*>([\\s\\S]*?)<\\/script>/i);
+          if (!match) throw new Error('No se encuentra el módulo JavaScript de Firebase en public/index.html');
+          const js = match[1].replace(/^\\s*import\\s+.*?;\\s*$/gm, '');
+          fs.writeFileSync(path.join(require('os').tmpdir(), 'murciarun-check.mjs'), js);
+          NODE
+          node --check "$(node -p "require('path').join(require('os').tmpdir(),'murciarun-check.mjs')")"
