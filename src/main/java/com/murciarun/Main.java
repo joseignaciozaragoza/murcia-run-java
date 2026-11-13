@@ -53,7 +53,11 @@ public class Main {
             "política de privacidad", "politica de privacidad", "aviso legal", "política de cookies",
             "politica de cookies", "home", "login", "registro", "más información", "mas informacion",
             "terminos y condiciones", "términos y condiciones", "terms and conditions", "terms conditions",
-            "rulebook", "rulebooks", "reglas oficiales", "bases legales"
+            "our sport is hyrox", "ours sport is hyrox", "hyrox is our sport", "official hyrox partner",
+            "rulebook", "rulebooks", "reglas oficiales", "bases legales",
+            "our sport is hyrox", "ours sport is hyrox", "hyrox is our sport", "official hyrox partner",
+            "the home of hyrox", "find your next event", "discover our events", "book now", "buy tickets",
+            "ver todos los eventos", "más eventos", "mas eventos"
     );
 
     private static final Map MESES = crearMapaMeses();
@@ -121,8 +125,21 @@ public class Main {
             }
 
             if (pendientes > 0) batch.commit().get();
+
+            // Limpia de Firestore fichas antiguas que nunca fueron competiciones (botones, legales o publicidad).
+            WriteBatch limpieza = db.batch();
+            int eliminados = 0;
+            for (QueryDocumentSnapshot existente : db.collection("carreras").get().get().getDocuments()) {
+                Object nombreAntiguo = existente.get("nombre");
+                if (!(nombreAntiguo instanceof String) || !esTituloValido((String) nombreAntiguo)) {
+                    limpieza.delete(existente.getReference());
+                    eliminados++;
+                    if (eliminados % 400 == 0) { limpieza.commit().get(); limpieza = db.batch(); }
+                }
+            }
+            if (eliminados % 400 != 0) limpieza.commit().get();
             System.out.println("Proceso finalizado. Eventos sincronizados: " + guardados
-                    + ". No se han borrado registros antiguos preventivamente.");
+                    + ". Fichas basura eliminadas: " + eliminados + ".");
         } catch (Exception e) {
             System.err.println("Error general: " + e.getMessage());
             e.printStackTrace();
@@ -191,7 +208,7 @@ public class Main {
 
         // 10. HYROX oficial en España (calendario del organizador).
         rastrearPortal(mapaUnico, nombresVistos, "https://hyrox.es/eventos/", "HYROX España", "HYROX",
-                new String[]{"hyrox"}, false);
+                new String[]{"hyrox"}, true);
 
         return new ArrayList(mapaUnico.values());
     }
@@ -221,7 +238,8 @@ public class Main {
                 LocalDate fecha = parsearFecha(contexto, hoy);
                 if (fecha == null || fecha.isBefore(hoy)) continue;
                 String modalidad = detectarModalidad(titulo + " " + contexto, "CrossFit");
-                String municipio = detectarMunicipio(contexto);
+                String municipio = detectarMunicipioFicha(contenedor);
+                if (municipio.equals("Región de Murcia")) municipio = obtenerMunicipioDetalle(href);
                 String imagen = extraerImagenEvento(contenedor);
                 if (imagen == null) imagen = obtenerImagenDetalle(href);
                 registrarCarrera(mapaUnico, nombresVistos, titulo, href, "StreetWOD", municipio, fecha, modalidad, imagen);
@@ -528,24 +546,21 @@ public class Main {
                 if (titulo.contains("2024") || titulo.contains("2025")) continue;
 
                 String contextoBusqueda = titulo + " " + textoCompleto;
-                String municipio = detectarMunicipio(contextoBusqueda);
+                String municipio = detectarMunicipioFicha(contenedor);
                 LocalDate fechaDetectada = parsearFecha(contextoBusqueda, hoy);
 
                 if ((fechaDetectada == null || municipio.equals("Región de Murcia")) && detallesConsultados < 80) {
                     String textoDetalle = obtenerTextoDetalle(href);
                     if (!textoDetalle.isEmpty()) {
                         detallesConsultados++;
-                        if (fechaDetectada == null) {
-                            fechaDetectada = parsearFecha(textoDetalle, hoy);
-                        }
-                        if (municipio.equals("Región de Murcia")) {
-                            municipio = detectarMunicipio(textoDetalle);
-                        }
-                        if (exigirMunicipioMurcia && municipio.equals("Región de Murcia") && textoDetalle.toLowerCase().contains("murcia")) {
-                            municipio = "Murcia";
-                        }
+                        if (fechaDetectada == null) fechaDetectada = parsearFecha(textoDetalle, hoy);
                     }
+                    if (municipio.equals("Región de Murcia")) municipio = obtenerMunicipioDetalle(href);
                 }
+
+                // HYROX: no convertir eslóganes, páginas corporativas o enlaces de marca en competiciones.
+                if (fuente.equals("HYROX España") &&
+                        (!normalizarTexto(titulo).contains("hyrox") || fechaDetectada == null || municipio.equals("Región de Murcia"))) continue;
 
                 if (exigirMunicipioMurcia && municipio.equals("Región de Murcia") && !contextoBusqueda.toLowerCase().contains("murcia")) {
                     continue;
@@ -555,7 +570,7 @@ public class Main {
                     continue;
                 }
 
-                String modalidad = detectarModalidad(titulo, modalidadPorDefecto);
+                String modalidad = detectarModalidad(titulo + " " + textoCompleto, modalidadPorDefecto);
                 String imagen = extraerImagenEvento(contenedor);
                 // Si el bloque del calendario no lleva cartel, consulta metadatos Open Graph de la ficha.
                 if (imagen == null && detallesConsultados < 45) {
@@ -610,6 +625,7 @@ public class Main {
         c.put("url", href);
         c.put("fuente", fuente);
         c.put("municipio", municipio);
+        c.put("lugar", municipio.equals("Región de Murcia") ? "Lugar por confirmar" : municipio);
         c.put("fecha", fechaFormateada);
         c.put("orden", ordenTimestamp);
         c.put("modalidad", modalidad);
@@ -798,6 +814,49 @@ public class Main {
                 .replaceAll("[^a-z0-9]+", " ").trim();
     }
 
+    // Lee únicamente campos de ubicación de la ficha, no el texto completo del portal (menús y pie incluidos).
+    private static String detectarMunicipioFicha(Element ficha) {
+        if (ficha == null) return "Región de Murcia";
+        for (Element e : ficha.select("[itemprop=addressLocality], [itemprop=address], [itemprop=location], .event-location, .event-venue, .venue, .location, .place, [class*=location], [class*=venue]")) {
+            String candidate = e.text().trim();
+            String municipio = detectarMunicipio(candidate);
+            if (!municipio.equals("Región de Murcia")) return municipio;
+        }
+        Matcher label = Pattern.compile("(?i)(?:lugar|localidad|municipio|sede|ubicaci[oó]n)\\s*[:\\-]\\s*([^|•;]{3,100})").matcher(ficha.text());
+        while (label.find()) {
+            String municipio = detectarMunicipio(label.group(1));
+            if (!municipio.equals("Región de Murcia")) return municipio;
+        }
+        return "Región de Murcia";
+    }
+
+    // En la ficha oficial se priorizan datos estructurados y campos de ubicación etiquetados.
+    private static String obtenerMunicipioDetalle(String url) {
+        try {
+            Document doc = Jsoup.connect(url).userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)").timeout(9000).get();
+            for (Element e : doc.select("[itemprop=addressLocality], [itemprop=address], [itemprop=location], .event-location, .event-venue, .venue, .location, .place, [class*=location], [class*=venue]")) {
+                String municipio = detectarMunicipio(e.text());
+                if (!municipio.equals("Región de Murcia")) return municipio;
+            }
+            for (Element meta : doc.select("meta[property*=location], meta[name*=location]")) {
+                String municipio = detectarMunicipio(meta.attr("content"));
+                if (!municipio.equals("Región de Murcia")) return municipio;
+            }
+            String html = doc.html();
+            Matcher jsonLd = Pattern.compile("(?i)\"addressLocality\"\\s*:\\s*\"([^\"]+)\"").matcher(html);
+            while (jsonLd.find()) {
+                String municipio = detectarMunicipio(jsonLd.group(1));
+                if (!municipio.equals("Región de Murcia")) return municipio;
+            }
+            Matcher label = Pattern.compile("(?i)(?:lugar|localidad|municipio|sede|ubicaci[oó]n)\\s*[:\\-]\\s*([^<\\n|•;]{3,100})").matcher(html);
+            while (label.find()) {
+                String municipio = detectarMunicipio(label.group(1).replaceAll("<[^>]+>", " "));
+                if (!municipio.equals("Región de Murcia")) return municipio;
+            }
+        } catch (Exception ignored) { }
+        return "Región de Murcia";
+    }
+
     private static String detectarMunicipio(String texto) {
         if (texto == null) return "Región de Murcia";
         String normalizado = " " + normalizarTexto(texto) + " ";
@@ -820,6 +879,8 @@ public class Main {
         alias.put("los arejos", "Águilas");
         alias.put("cuesta de gos", "Águilas");
         alias.put("cope", "Águilas");
+        alias.put("puerto de mazarron", "Mazarrón");
+        alias.put("puerto mazarron", "Mazarrón");
         alias.put("mazarron", "Mazarrón");
         alias.put("la union", "La Unión");
         alias.put("cehegin", "Cehegín");
@@ -882,8 +943,8 @@ public class Main {
         if (lower.contains("triatl")) return "Triatlón";
         if (lower.contains("duatl")) return "Duatlón";
         if (lower.contains("acuatl")) return "Acuatlón";
-        if (lower.contains("trail") || lower.contains("montaña") || lower.contains("cxm")) return "Trail";
-        if (lower.contains("natación") || lower.contains("natacion") || lower.contains("travesía") || lower.contains("travesia")) return "Natación";
+        if (lower.contains("trail") || lower.contains("montana") || lower.contains("cxm") || lower.contains("carrera por montana")) return "Trail";
+        if (lower.contains("natacion") || lower.contains("travesia") || lower.contains("aguas abiertas")) return "Natación";
         if (lower.contains("atletismo") || lower.contains("pista")) return "Atletismo";
         return defecto;
     }
