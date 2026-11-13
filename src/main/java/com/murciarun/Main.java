@@ -93,6 +93,18 @@ public class Main {
             Firestore db = FirestoreClient.getFirestore();
             System.out.println("Iniciando rastreo de portales deportivos...");
             ArrayList carreras = extraerTodasLasCarreras();
+            // Diagnóstico explícito de las ciudades detectadas en cada sincronización.
+            LinkedHashMap<String, Integer> resumenCiudades = new LinkedHashMap<>();
+            for (Object obj : carreras) {
+                HashMap evento = (HashMap) obj;
+                String ciudad = String.valueOf(evento.getOrDefault("municipio", "Ciudad por confirmar"));
+                resumenCiudades.put(ciudad, resumenCiudades.getOrDefault(ciudad, 0) + 1);
+                if (normalizarTexto(String.valueOf(evento.get("nombre"))).contains("campo a traves")) {
+                    System.out.println("CAMPO_A_TRAVES -> " + evento.get("nombre") + " | ciudad=" + ciudad
+                            + " | cartel=" + (evento.get("imagen") != null));
+                }
+            }
+            System.out.println("CIUDADES_DETECTADAS -> " + resumenCiudades);
 
             // Protege Firestore ante bloqueos, cambios de web o resultados incompletos.
             if (carreras.size() < 5) {
@@ -240,6 +252,7 @@ public class Main {
                 if (fecha == null || fecha.isBefore(hoy)) continue;
                 String modalidad = detectarModalidad(titulo + " " + contexto, "CrossFit");
                 String municipio = detectarMunicipioFicha(contenedor);
+                if (municipio.equals("Región de Murcia")) municipio = detectarMunicipio(titulo + " " + contexto);
                 if (municipio.equals("Región de Murcia")) municipio = obtenerMunicipioDetalle(href);
                 String imagen = extraerImagenEvento(contenedor);
                 if (imagen == null) imagen = obtenerImagenDetalle(href);
@@ -434,8 +447,9 @@ public class Main {
                         String imagen = extraerImagenEvento(bloque);
                         if (imagen == null && enlaceEvento != null) imagen = obtenerImagenDetalle(destino);
 
+                        String municipio = detectarMunicipio(linea + " " + bloque.text());
                         registrarCarrera(mapaUnico, nombresVistos, nombre, destino, "FMRM",
-                                detectarMunicipio(linea), fecha, "Trail", imagen);
+                                municipio, fecha, "Trail", imagen);
                     } catch (Exception ignored) { }
                 }
             }
@@ -548,6 +562,11 @@ public class Main {
 
                 String contextoBusqueda = titulo + " " + textoCompleto;
                 String municipio = detectarMunicipioFicha(contenedor);
+                // Muchos calendarios muestran la localidad como texto independiente dentro de la tarjeta,
+                // sin usar itemprop ni una etiqueta "Localidad:". Buscar también en el título y tarjeta.
+                if (municipio.equals("Región de Murcia")) {
+                    municipio = detectarMunicipio(titulo + " " + textoCompleto);
+                }
                 LocalDate fechaDetectada = parsearFecha(contextoBusqueda, hoy);
 
                 if ((fechaDetectada == null || municipio.equals("Región de Murcia")) && detallesConsultados < 80) {
@@ -606,7 +625,25 @@ public class Main {
                                          LocalDate fechaDetectada,
                                          String modalidad,
                                          String imagen) {
-        if (mapaUnico.containsKey(href)) return;
+        if (mapaUnico.containsKey(href)) {
+            // Si dos calendarios publican el mismo enlace, conservar la ficha y completar ciudad/cartel
+            // cuando la segunda fuente aporta información más precisa.
+            HashMap anterior = (HashMap) mapaUnico.get(href);
+            if (municipio != null && !municipio.equals("Región de Murcia")) {
+                anterior.put("municipio", municipio);
+                anterior.put("ciudad", municipio);
+                anterior.put("lugar", municipio);
+            }
+            if ((anterior.get("imagen") == null || String.valueOf(anterior.get("imagen")).isEmpty())
+                    && imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
+                anterior.put("imagen", imagen);
+            }
+            if (fechaDetectada != null) {
+                anterior.put("fecha", fechaDetectada.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+                anterior.put("orden", fechaDetectada.toEpochDay());
+            }
+            return;
+        }
 
         // Deduplicar tambien por nombre normalizado para no repetir la misma carrera
         String claveNombre = titulo.toLowerCase().replaceAll("[^a-z0-9]", "");
@@ -626,6 +663,7 @@ public class Main {
         c.put("url", href);
         c.put("fuente", fuente);
         c.put("municipio", municipio);
+        c.put("ciudad", municipio.equals("Región de Murcia") ? "" : municipio);
         c.put("lugar", municipio.equals("Región de Murcia") ? "Lugar por confirmar" : municipio);
         c.put("fecha", fechaFormateada);
         c.put("orden", ordenTimestamp);
@@ -828,6 +866,10 @@ public class Main {
             String municipio = detectarMunicipio(label.group(1));
             if (!municipio.equals("Región de Murcia")) return municipio;
         }
+        // FAMU y otros calendarios colocan la localidad en una línea suelta de la propia tarjeta
+        // (por ejemplo "LORCA" debajo del nombre), sin etiqueta ni atributo HTML.
+        String municipioTarjeta = detectarMunicipio(ficha.text());
+        if (!municipioTarjeta.equals("Región de Murcia")) return municipioTarjeta;
         return "Región de Murcia";
     }
 
@@ -849,11 +891,25 @@ public class Main {
                 String municipio = detectarMunicipio(jsonLd.group(1));
                 if (!municipio.equals("Región de Murcia")) return municipio;
             }
-            Matcher label = Pattern.compile("(?i)(?:lugar|localidad|municipio|sede|ubicaci[oó]n)\\s*[:\\-]\\s*([^<\\n|•;]{3,100})").matcher(html);
+            Matcher label = Pattern.compile("(?i)(?:lugar|localidad|municipio|sede|ubicaci[oó]n|ciudad|venue|location)\\s*[:\\-]?\\s*([^<\\n|•;]{2,120})").matcher(html);
             while (label.find()) {
                 String municipio = detectarMunicipio(label.group(1).replaceAll("<[^>]+>", " "));
                 if (!municipio.equals("Región de Murcia")) return municipio;
             }
+
+            // Último recurso: texto visible del contenido principal, sin menús, cabeceras,
+            // pies de página ni bloques de navegación que contaminan la búsqueda de ciudades.
+            Document limpio = doc.clone();
+            limpio.select("header, nav, footer, aside, script, style, noscript, .site-header, .site-footer, .elementor-location-header, .elementor-location-footer, .menu, .cookie, .cookies").remove();
+            Element principal = limpio.selectFirst("main, #main, #content, .site-main, .entry-content, .event-detail, .event-content, article");
+            String textoPrincipal = principal != null ? principal.text() : (limpio.body() != null ? limpio.body().text() : "");
+            Matcher etiquetaVisible = Pattern.compile("(?i)(?:localidad|municipio|localizaci[oó]n|ubicaci[oó]n|sede|ciudad|lugar(?: de salida| de la prueba| del evento)?|venue|location)\\s*[:\\-]?\\s*([^|•;]{2,140})").matcher(textoPrincipal);
+            while (etiquetaVisible.find()) {
+                String municipio = detectarMunicipio(etiquetaVisible.group(1));
+                if (!municipio.equals("Región de Murcia")) return municipio;
+            }
+            String municipioContenido = detectarMunicipio(textoPrincipal);
+            if (!municipioContenido.equals("Región de Murcia")) return municipioContenido;
         } catch (Exception ignored) { }
         return "Región de Murcia";
     }
@@ -926,13 +982,20 @@ public class Main {
         alias.put("albudeite", "Albudeite");
         alias.put("aledo", "Aledo");
         alias.put("campos del rio", "Campos del Río");
+        alias.put("santo angel", "Murcia");
+        alias.put("guadalupe", "Murcia");
+        alias.put("torreguil", "Murcia");
+        alias.put("el alamillo", "Mazarrón");
 
         List claves = new ArrayList(alias.keySet());
         claves.sort((a, b) -> ((String) b).length() - ((String) a).length());
         for (Object obj : claves) {
             String clave = (String) obj;
+            // Murcia se deja para el final: en "Lorca, Murcia" es la provincia, no la localidad.
+            if (clave.equals("murcia")) continue;
             if (normalizado.contains(" " + clave + " ")) return (String) alias.get(clave);
         }
+        if (normalizado.contains(" murcia ") && !normalizado.contains(" region de murcia ")) return "Murcia";
         return "Región de Murcia";
     }
 
