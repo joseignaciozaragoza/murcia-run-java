@@ -1,0 +1,47 @@
+name: Publicar MurciaRun en Firebase Hosting
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - 'firebase.json'
+      - '.firebaserc'
+      - '.github/workflows/deploy-hosting.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: murciarun-firebase-hosting
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v5
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar Firebase CLI
+        run: npm install --global firebase-tools
+      - name: Preparar credencial de publicación
+        env:
+          FIREBASE_SERVICE_ACCOUNT_BASE64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_BASE64 }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT_BASE64" ]; then
+            echo "Falta FIREBASE_SERVICE_ACCOUNT_BASE64 en GitHub Secrets." >&2
+            exit 1
+          fi
+          echo "$FIREBASE_SERVICE_ACCOUNT_BASE64" | base64 --decode > "$RUNNER_TEMP/firebase-hosting-service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-hosting-service-account.json" >> "$GITHUB_ENV"
+      - name: Publicar en Firebase Hosting
+        run: firebase deploy --only hosting --project murcia-run --non-interactive
+      - name: Eliminar credencial temporal
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-hosting-service-account.json"

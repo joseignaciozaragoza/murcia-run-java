@@ -1,0 +1,44 @@
+name: Verificación MurciaRun
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+      - name: Compilar proyecto Java
+        run: mvn --batch-mode --no-transfer-progress clean package
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validar JavaScript de la página web
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const os = require('os');
+          const path = require('path');
+          const html = fs.readFileSync('public/index.html', 'utf8');
+          const open = '<script type="module">';
+          const start = html.indexOf(open);
+          const end = html.indexOf('</script>', start + open.length);
+          if (start < 0 || end < 0) throw new Error('No se encuentra el módulo JavaScript de Firebase en public/index.html');
+          const moduleCode = html.slice(start + open.length, end);
+          const js = moduleCode.split('\n').filter(line => !line.trim().startsWith('import ')).join('\n');
+          const target = path.join(os.tmpdir(), 'murciarun-check.mjs');
+          fs.writeFileSync(target, js);
+          console.log('Módulo JavaScript extraído para comprobación:', target);
+          NODE
+          node --check "$(node -p "require('path').join(require('os').tmpdir(),'murciarun-check.mjs')")"
