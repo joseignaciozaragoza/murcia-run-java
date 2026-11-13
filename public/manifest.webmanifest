@@ -1,0 +1,19 @@
+{
+  "name": "MurciaRun · Agenda deportiva",
+  "short_name": "MurciaRun",
+  "description": "Calendario de pruebas deportivas de Murcia",
+  "lang": "es-ES",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#09111f",
+  "theme_color": "#09111f",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
