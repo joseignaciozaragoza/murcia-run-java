@@ -184,7 +184,57 @@ public class Main {
         // 8. Plataformas de inscripción multideporte.
         rastrearRockTheSport(mapaUnico, nombresVistos);
 
+        // 9. CrossFit, crosstraining y carreras híbridas anunciadas en Murcia.
+        rastrearFitnessMurcia(mapaUnico, nombresVistos);
+
+        // 10. HYROX oficial en España (calendario del organizador).
+        rastrearPortal(mapaUnico, nombresVistos, "https://hyrox.es/eventos/", "HYROX España", "HYROX",
+                new String[]{"hyrox"}, false);
+
         return new ArrayList(mapaUnico.values());
+    }
+
+    private static void rastrearFitnessMurcia(LinkedHashMap mapaUnico, HashSet nombresVistos) {
+        String url = "https://www.streetwodzone.com/calendario/murcia";
+        LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
+        int antes = mapaUnico.size();
+        try {
+            Document doc = Jsoup.connect(url).userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                    .timeout(20000).get();
+            for (Element a : doc.select("a[href]")) {
+                String href = a.attr("abs:href");
+                if (!href.startsWith("http") || href.equals(url) || href.contains("#")) continue;
+                Element contenedor = obtenerContenedorFicha(a);
+                String contexto = (contenedor != null ? contenedor.text() : a.text()).replaceAll("\\s+", " ").trim();
+                String normal = normalizarTexto(contexto + " " + href);
+                if (!(normal.contains("crossfit") || normal.contains("crosstraining") || normal.contains("throwdown")
+                        || normal.contains("hyrox") || normal.contains("hybrid") || normal.contains("hibrida")
+                        || normal.contains("wod") || normal.contains("fitness race"))) continue;
+                String titulo = limpiarTituloCarrera(extraerTituloReal(a, contenedor, a.text()));
+                if (!esTituloValido(titulo)) continue;
+                LocalDate fecha = parsearFecha(contexto, hoy);
+                if (fecha == null || fecha.isBefore(hoy)) continue;
+                String modalidad = detectarModalidad(titulo + " " + contexto, "CrossFit");
+                String municipio = detectarMunicipio(contexto);
+                String imagen = extraerImagenEvento(contenedor);
+                if (imagen == null) imagen = obtenerImagenDetalle(href);
+                registrarCarrera(mapaUnico, nombresVistos, titulo, href, "StreetWOD", municipio, fecha, modalidad, imagen);
+            }
+            System.out.println("OK -> StreetWOD añadió " + (mapaUnico.size() - antes) + " pruebas CrossFit/híbridas de Murcia.");
+        } catch (Exception e) { System.out.println("Aviso StreetWOD: " + e.getMessage()); }
+    }
+
+    private static String obtenerImagenDetalle(String url) {
+        try {
+            Document doc = Jsoup.connect(url).userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                    .timeout(9000).get();
+            Element og = doc.selectFirst("meta[property=og:image], meta[name=twitter:image]");
+            if (og != null) {
+                String image = og.attr("content");
+                if (image.startsWith("https://") || image.startsWith("http://")) return image;
+            }
+            return extraerImagenEvento(doc.body());
+        } catch (Exception e) { return null; }
     }
 
     private static String extraerImagenEvento(Element contenedor) {
@@ -213,6 +263,7 @@ public class Main {
                     .timeout(18000)
                     .get();
 
+            int anioCalendario = detectarAnioCalendario(url + " " + doc.text(), hoy.getYear());
             String mesActual = null;
             for (Element fila : doc.select("tr")) {
                 List<Element> celdas = fila.select("td");
@@ -227,7 +278,7 @@ public class Main {
                 if (!diaMatcher.find()) continue;
                 int dia = Integer.parseInt(diaMatcher.group());
                 LocalDate fecha;
-                try { fecha = LocalDate.of(2027, mes, dia); }
+                try { fecha = LocalDate.of(anioCalendario, mes, dia); }
                 catch (Exception fechaInvalida) { continue; }
                 if (fecha.isBefore(hoy)) continue;
 
@@ -297,22 +348,25 @@ public class Main {
                     .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
                     .timeout(18000)
                     .get();
+            int anioCalendario = detectarAnioCalendario(url + " " + doc.text(), hoy.getYear());
             Pattern patron = Pattern.compile("(?i)\\b(\\d{1,2})\\s+de\\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\\s*[·•\\-:]\\s*([^.;]{4,100})");
-            // Procesar cada párrafo/lista por separado para no mezclar el título de varias carreras.
-            LinkedHashSet<String> fragmentos = new LinkedHashSet<>();
+            // Mantener cada bloque por separado para asociar el enlace y el cartel correctos.
+            LinkedHashMap<String, Element> fragmentos = new LinkedHashMap<>();
             for (Element item : doc.select("article p, .item-page p, .entry-content p, li, tr")) {
                 String linea = item.text().trim();
-                if (!linea.isEmpty()) fragmentos.add(linea);
+                if (!linea.isEmpty()) fragmentos.putIfAbsent(linea, item);
             }
-            if (fragmentos.isEmpty() && doc.body() != null) fragmentos.add(doc.body().text());
+            if (fragmentos.isEmpty() && doc.body() != null) fragmentos.put(doc.body().text(), doc.body());
 
-            for (String linea : fragmentos) {
+            for (Map.Entry<String, Element> fragmento : fragmentos.entrySet()) {
+                String linea = fragmento.getKey();
+                Element bloque = fragmento.getValue();
                 Matcher matcher = patron.matcher(linea);
                 while (matcher.find()) {
                     try {
                         int dia = Integer.parseInt(matcher.group(1));
                         int mes = (Integer) MESES.get(matcher.group(2).toLowerCase(Locale.ROOT));
-                        LocalDate fecha = LocalDate.of(2027, mes, dia);
+                        LocalDate fecha = LocalDate.of(anioCalendario, mes, dia);
                         if (fecha.isBefore(hoy)) continue;
                         String nombre = matcher.group(3).trim();
                         int dosPuntos = nombre.indexOf(':');
@@ -320,8 +374,23 @@ public class Main {
                         nombre = limpiarTituloCarrera(nombre);
                         if (!esTituloValido(nombre)) continue;
 
-                        registrarCarrera(mapaUnico, nombresVistos, nombre, url, "FMRM",
-                                detectarMunicipio(linea), fecha, "Trail");
+                        Element enlaceEvento = null;
+                        String nombreNormalizado = normalizarTexto(nombre);
+                        for (Element enlace : bloque.select("a[href]")) {
+                            if (normalizarTexto(enlace.text()).contains(nombreNormalizado)) {
+                                enlaceEvento = enlace;
+                                break;
+                            }
+                        }
+                        String destino = enlaceEvento != null ? enlaceEvento.attr("abs:href") : "";
+                        if (destino.isEmpty() || destino.equals(url)) {
+                            destino = url + "#evento-" + nombreNormalizado.replace(" ", "-");
+                        }
+                        String imagen = extraerImagenEvento(bloque);
+                        if (imagen == null && enlaceEvento != null) imagen = obtenerImagenDetalle(destino);
+
+                        registrarCarrera(mapaUnico, nombresVistos, nombre, destino, "FMRM",
+                                detectarMunicipio(linea), fecha, "Trail", imagen);
                     } catch (Exception ignored) { }
                 }
             }
@@ -457,6 +526,11 @@ public class Main {
 
                 String modalidad = detectarModalidad(titulo, modalidadPorDefecto);
                 String imagen = extraerImagenEvento(contenedor);
+                // Si el bloque del calendario no lleva cartel, consulta metadatos Open Graph de la ficha.
+                if (imagen == null && detallesConsultados < 45) {
+                    imagen = obtenerImagenDetalle(href);
+                    detallesConsultados++;
+                }
                 registrarCarrera(mapaUnico, nombresVistos, titulo, href, fuente, municipio, fechaDetectada, modalidad, imagen);
             }
             System.out.println("OK -> " + fuente + " (" + urlPortal + ") -> " + mapaUnico.size() + " acumuladas.");
@@ -537,6 +611,15 @@ public class Main {
         }
     }
 
+    private static int detectarAnioCalendario(String texto, int defecto) {
+        Matcher matcher = Pattern.compile("\\b(20\\d{2})\\b").matcher(texto == null ? "" : texto);
+        while (matcher.find()) {
+            int anio = Integer.parseInt(matcher.group(1));
+            if (anio >= defecto) return anio;
+        }
+        return defecto;
+    }
+
     private static LocalDate parsearFecha(String texto, LocalDate hoy) {
         if (texto == null) return null;
 
@@ -555,11 +638,26 @@ public class Main {
             } catch (Exception ignored) { }
         }
 
-        Matcher m1 = Pattern.compile("\\b(\\d{1,2})[/\\-](\\d{1,2})[/\\-](20\\d{2})\\b").matcher(texto);
+        Matcher rango = Pattern.compile("\\b(\\d{1,2})\\s*[-–]\\s*(\\d{1,2})[./](\\d{1,2})[./](20\\d{2}|\\d{2})\\b").matcher(texto);
+        while (rango.find()) {
+            try {
+                int anio = Integer.parseInt(rango.group(4));
+                if (anio < 100) anio += 2000;
+                int diaInicio = Integer.parseInt(rango.group(1));
+                int diaFin = Integer.parseInt(rango.group(2));
+                int mes = Integer.parseInt(rango.group(3));
+                LocalDate inicio = LocalDate.of(anio, mes, diaInicio);
+                LocalDate fin = LocalDate.of(anio, mes, diaFin);
+                return inicio.isBefore(hoy) && !fin.isBefore(hoy) ? fin : inicio;
+            } catch (Exception ignored) { }
+        }
+
+        Matcher m1 = Pattern.compile("\\b(\\d{1,2})[./\\-](\\d{1,2})[./\\-](20\\d{2}|\\d{2})\\b").matcher(texto);
         while (m1.find()) {
             try {
-                return LocalDate.of(Integer.parseInt(m1.group(3)),
-                        Integer.parseInt(m1.group(2)), Integer.parseInt(m1.group(1)));
+                int anio = Integer.parseInt(m1.group(3));
+                if (anio < 100) anio += 2000;
+                return LocalDate.of(anio, Integer.parseInt(m1.group(2)), Integer.parseInt(m1.group(1)));
             } catch (Exception ignored) { }
         }
 
@@ -678,6 +776,8 @@ public class Main {
         alias.put("fuente alamo", "Fuente Álamo");
         alias.put("villanueva del rio segura", "Villanueva del Río Segura");
         alias.put("aguilas", "Águilas");
+        alias.put("los alcazares", "Los Alcázares");
+        alias.put("garres y lages", "Murcia");
         alias.put("calabardina", "Águilas");
         alias.put("los arejos", "Águilas");
         alias.put("cuesta de gos", "Águilas");
@@ -737,7 +837,10 @@ public class Main {
     }
 
     private static String detectarModalidad(String titulo, String defecto) {
-        String lower = titulo.toLowerCase();
+        String lower = normalizarTexto(titulo);
+        if (lower.contains("hyrox")) return "HYROX";
+        if (lower.contains("crossfit") || lower.contains("crosstraining") || lower.contains("throwdown") || lower.contains("wod")) return "CrossFit";
+        if (lower.contains("hybrid") || lower.contains("hibrida") || lower.contains("hibrido") || lower.contains("fitness race")) return "Híbrida";
         if (lower.contains("triatl")) return "Triatlón";
         if (lower.contains("duatl")) return "Duatlón";
         if (lower.contains("acuatl")) return "Acuatlón";
