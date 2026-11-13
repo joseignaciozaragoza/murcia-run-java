@@ -991,8 +991,8 @@ public class Main {
         claves.sort((a, b) -> ((String) b).length() - ((String) a).length());
         for (Object obj : claves) {
             String clave = (String) obj;
-            // "Murcia" en "Región de Murcia" indica la provincia, no necesariamente la ciudad.
-            if (clave.equals("murcia") && normalizado.contains(" region de murcia ")) continue;
+            // Murcia se deja para el final: en "Lorca, Murcia" es la provincia, no la localidad.
+            if (clave.equals("murcia")) continue;
             if (normalizado.contains(" " + clave + " ")) return (String) alias.get(clave);
         }
         if (normalizado.contains(" murcia ") && !normalizado.contains(" region de murcia ")) return "Murcia";
