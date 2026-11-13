@@ -236,6 +236,7 @@ public class Main {
                 }
                 if (!esTituloValido(titulo)) continue;
                 LocalDate fecha = parsearFecha(contexto, hoy);
+                if (fecha == null) fecha = parsearFecha(obtenerTextoDetalle(href), hoy);
                 if (fecha == null || fecha.isBefore(hoy)) continue;
                 String modalidad = detectarModalidad(titulo + " " + contexto, "CrossFit");
                 String municipio = detectarMunicipioFicha(contenedor);
@@ -937,7 +938,7 @@ public class Main {
 
     private static String detectarModalidad(String titulo, String defecto) {
         String lower = normalizarTexto(titulo);
-        if (lower.contains("hyrox")) return "HYROX";
+        if (lower.contains("hyrox") || lower.contains("hyroxx")) return "HYROX";
         if (lower.contains("crossfit") || lower.contains("crosstraining") || lower.contains("throwdown") || lower.contains("wod")) return "CrossFit";
         if (lower.contains("hybrid") || lower.contains("hibrida") || lower.contains("hibrido") || lower.contains("fitness race")) return "Híbrida";
         if (lower.contains("triatl")) return "Triatlón";
