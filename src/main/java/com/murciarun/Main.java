@@ -51,7 +51,9 @@ public class Main {
             "ticket de soporte", "ticket", "soporte", "support", "organizadores", "organizer",
             "organizers", "privacidad", "privacy", "protección de datos", "proteccion de datos",
             "política de privacidad", "politica de privacidad", "aviso legal", "política de cookies",
-            "politica de cookies", "home", "login", "registro", "más información", "mas informacion"
+            "politica de cookies", "home", "login", "registro", "más información", "mas informacion",
+            "terminos y condiciones", "términos y condiciones", "terms and conditions", "terms conditions",
+            "rulebook", "rulebooks", "reglas oficiales", "bases legales"
     );
 
     private static final Map MESES = crearMapaMeses();
@@ -211,6 +213,10 @@ public class Main {
                         || normal.contains("hyrox") || normal.contains("hybrid") || normal.contains("hibrida")
                         || normal.contains("wod") || normal.contains("fitness race"))) continue;
                 String titulo = limpiarTituloCarrera(extraerTituloReal(a, contenedor, a.text()));
+                if (!esTituloValido(titulo) || esTituloPocoDescriptivo(titulo)) {
+                    String tituloDetalle = obtenerTituloDetalle(href);
+                    if (esTituloValido(tituloDetalle)) titulo = limpiarTituloCarrera(tituloDetalle);
+                }
                 if (!esTituloValido(titulo)) continue;
                 LocalDate fecha = parsearFecha(contexto, hoy);
                 if (fecha == null || fecha.isBefore(hoy)) continue;
@@ -222,6 +228,26 @@ public class Main {
             }
             System.out.println("OK -> StreetWOD añadió " + (mapaUnico.size() - antes) + " pruebas CrossFit/híbridas de Murcia.");
         } catch (Exception e) { System.out.println("Aviso StreetWOD: " + e.getMessage()); }
+    }
+
+    private static String obtenerTituloDetalle(String url) {
+        try {
+            Document doc = Jsoup.connect(url).userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)").timeout(10000).get();
+            Element og = doc.selectFirst("meta[property=og:title], meta[name=twitter:title]");
+            if (og != null && !og.attr("content").trim().isEmpty()) {
+                String candidate = og.attr("content").replaceAll("\\s*[|·–-]\\s*[^|·–-]{2,50}$", "").trim();
+                if (esTituloValido(candidate) && !esTituloPocoDescriptivo(candidate)) return candidate;
+            }
+            Element h1 = doc.selectFirst("h1");
+            if (h1 != null && esTituloValido(h1.text()) && !esTituloPocoDescriptivo(h1.text())) return h1.text().trim();
+            return "";
+        } catch (Exception e) { return ""; }
+    }
+
+    private static boolean esTituloPocoDescriptivo(String titulo) {
+        String n = normalizarTexto(titulo);
+        return n.matches("(hibrida|hibrido|hybrid|fitness race|crossfit|hyrox|hyroxx)\\s*(\\d{1,2}\\s*(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic).*)?")
+                || n.matches("(evento|prueba|competicion)\\s*\\d*");
     }
 
     private static String obtenerImagenDetalle(String url) {
@@ -473,7 +499,8 @@ public class Main {
                     hrefLower.contains("/ticket") || hrefLower.contains("/organizador") ||
                     hrefLower.contains("/privacidad") || hrefLower.contains("/privacy") ||
                     hrefLower.contains("/cookies") || hrefLower.contains("/politica") ||
-                    hrefLower.contains("/aviso-legal") || hrefLower.contains("/login") ||
+                    hrefLower.contains("/aviso-legal") || hrefLower.contains("/terminos") || hrefLower.contains("/terms") ||
+                    hrefLower.contains("rulebook") || hrefLower.contains("rulebooks") || hrefLower.contains("/login") ||
                     hrefLower.endsWith("/directo") || hrefLower.contains("/directo/") || hrefLower.contains("/servicios") || hrefLower.contains("/contacto") ||
                     hrefLower.endsWith(".pdf")) continue;
 
@@ -492,6 +519,10 @@ public class Main {
 
                 String tituloRaw = extraerTituloReal(a, contenedor, textoEnlace);
                 String titulo = limpiarTituloCarrera(tituloRaw);
+                if (!esTituloValido(titulo) || esTituloPocoDescriptivo(titulo)) {
+                    String tituloDetalle = obtenerTituloDetalle(href);
+                    if (esTituloValido(tituloDetalle)) titulo = limpiarTituloCarrera(tituloDetalle);
+                }
                 if (!esTituloValido(titulo)) continue;
 
                 if (titulo.contains("2024") || titulo.contains("2025")) continue;
@@ -701,6 +732,13 @@ public class Main {
     }
 
     private static String extraerTituloReal(Element a, Element contenedor, String textoEnlace) {
+        // Priorizar el encabezado de la ficha frente al texto del botón/enlace.
+        if (contenedor != null) {
+            for (Element heading : contenedor.select("h1, h2, h3, h4, h5, .titulo, .title, .event-title, .entry-title, .elementor-heading-title, td:first-child")) {
+                String candidate = heading.text().trim();
+                if (esTituloValido(candidate) && !esTituloPocoDescriptivo(candidate)) return candidate;
+            }
+        }
         String lower = textoEnlace.toLowerCase();
         boolean esBotonGenerico = false;
         for (Object obj : TEXTOS_BASURA) {
@@ -737,7 +775,7 @@ public class Main {
     private static boolean esTituloValido(String titulo) {
         if (titulo == null) return false;
         String limpio = titulo.replaceAll("\\s+", " ").trim();
-        if (limpio.length() < 6 || limpio.length() > 180) return false;
+        if (limpio.length() < 6 || limpio.length() > 180 || esTituloPocoDescriptivo(limpio)) return false;
         String lower = normalizarTexto(limpio);
         if (lower.isEmpty()) return false;
 
