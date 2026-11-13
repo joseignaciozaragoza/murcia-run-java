@@ -1,0 +1,43 @@
+name: Comprobar lectura pública de Firestore
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'public/index.html'
+      - '.github/workflows/smoke-test-firestore.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  comprobar-lectura:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar SDK web de Firebase
+        run: npm install --no-save firebase@10.8.0
+      - name: Leer colección pública carreras
+        run: |
+          node --input-type=module <<'NODE'
+          import { initializeApp } from 'firebase/app';
+          import { getFirestore, collection, getDocs } from 'firebase/firestore';
+          const config = {
+            apiKey: 'AIzaSyDST_KCpKKZuQpThDcaA2DiTs7RCIQp30A',
+            authDomain: 'murcia-run.firebaseapp.com',
+            projectId: 'murcia-run',
+            storageBucket: 'murcia-run.firebasestorage.app',
+            messagingSenderId: '267199826075',
+            appId: '1:267199826075:web:3c6bcb6cdc93f656ac9e3e'
+          };
+          const app = initializeApp(config);
+          const db = getFirestore(app);
+          const snapshot = await getDocs(collection(db, 'carreras'));
+          console.log('LECTURA_PUBLICA_OK: Firestore ha devuelto ' + snapshot.size + ' documentos de carreras.');
+          process.exit(0);
+          NODE
