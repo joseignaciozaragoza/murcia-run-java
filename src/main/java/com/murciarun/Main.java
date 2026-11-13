@@ -625,7 +625,25 @@ public class Main {
                                          LocalDate fechaDetectada,
                                          String modalidad,
                                          String imagen) {
-        if (mapaUnico.containsKey(href)) return;
+        if (mapaUnico.containsKey(href)) {
+            // Si dos calendarios publican el mismo enlace, conservar la ficha y completar ciudad/cartel
+            // cuando la segunda fuente aporta información más precisa.
+            HashMap anterior = (HashMap) mapaUnico.get(href);
+            if (municipio != null && !municipio.equals("Región de Murcia")) {
+                anterior.put("municipio", municipio);
+                anterior.put("ciudad", municipio);
+                anterior.put("lugar", municipio);
+            }
+            if ((anterior.get("imagen") == null || String.valueOf(anterior.get("imagen")).isEmpty())
+                    && imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
+                anterior.put("imagen", imagen);
+            }
+            if (fechaDetectada != null) {
+                anterior.put("fecha", fechaDetectada.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+                anterior.put("orden", fechaDetectada.toEpochDay());
+            }
+            return;
+        }
 
         // Deduplicar tambien por nombre normalizado para no repetir la misma carrera
         String claveNombre = titulo.toLowerCase().replaceAll("[^a-z0-9]", "");
@@ -973,8 +991,11 @@ public class Main {
         claves.sort((a, b) -> ((String) b).length() - ((String) a).length());
         for (Object obj : claves) {
             String clave = (String) obj;
+            // "Murcia" en "Región de Murcia" indica la provincia, no necesariamente la ciudad.
+            if (clave.equals("murcia") && normalizado.contains(" region de murcia ")) continue;
             if (normalizado.contains(" " + clave + " ")) return (String) alias.get(clave);
         }
+        if (normalizado.contains(" murcia ") && !normalizado.contains(" region de murcia ")) return "Murcia";
         return "Región de Murcia";
     }
 
