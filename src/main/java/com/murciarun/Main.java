@@ -350,15 +350,17 @@ public class Main {
                     .get();
             int anioCalendario = detectarAnioCalendario(url + " " + doc.text(), hoy.getYear());
             Pattern patron = Pattern.compile("(?i)\\b(\\d{1,2})\\s+de\\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\\s*[·•\\-:]\\s*([^.;]{4,100})");
-            // Procesar cada párrafo/lista por separado para no mezclar el título de varias carreras.
-            LinkedHashSet<String> fragmentos = new LinkedHashSet<>();
+            // Mantener cada bloque por separado para asociar el enlace y el cartel correctos.
+            LinkedHashMap<String, Element> fragmentos = new LinkedHashMap<>();
             for (Element item : doc.select("article p, .item-page p, .entry-content p, li, tr")) {
                 String linea = item.text().trim();
-                if (!linea.isEmpty()) fragmentos.add(linea);
+                if (!linea.isEmpty()) fragmentos.putIfAbsent(linea, item);
             }
-            if (fragmentos.isEmpty() && doc.body() != null) fragmentos.add(doc.body().text());
+            if (fragmentos.isEmpty() && doc.body() != null) fragmentos.put(doc.body().text(), doc.body());
 
-            for (String linea : fragmentos) {
+            for (Map.Entry<String, Element> fragmento : fragmentos.entrySet()) {
+                String linea = fragmento.getKey();
+                Element bloque = fragmento.getValue();
                 Matcher matcher = patron.matcher(linea);
                 while (matcher.find()) {
                     try {
@@ -372,8 +374,23 @@ public class Main {
                         nombre = limpiarTituloCarrera(nombre);
                         if (!esTituloValido(nombre)) continue;
 
-                        registrarCarrera(mapaUnico, nombresVistos, nombre, url, "FMRM",
-                                detectarMunicipio(linea), fecha, "Trail");
+                        Element enlaceEvento = null;
+                        String nombreNormalizado = normalizarTexto(nombre);
+                        for (Element enlace : bloque.select("a[href]")) {
+                            if (normalizarTexto(enlace.text()).contains(nombreNormalizado)) {
+                                enlaceEvento = enlace;
+                                break;
+                            }
+                        }
+                        String destino = enlaceEvento != null ? enlaceEvento.attr("abs:href") : "";
+                        if (destino.isEmpty() || destino.equals(url)) {
+                            destino = url + "#evento-" + nombreNormalizado.replace(" ", "-");
+                        }
+                        String imagen = extraerImagenEvento(bloque);
+                        if (imagen == null && enlaceEvento != null) imagen = obtenerImagenDetalle(destino);
+
+                        registrarCarrera(mapaUnico, nombresVistos, nombre, destino, "FMRM",
+                                detectarMunicipio(linea), fecha, "Trail", imagen);
                     } catch (Exception ignored) { }
                 }
             }
