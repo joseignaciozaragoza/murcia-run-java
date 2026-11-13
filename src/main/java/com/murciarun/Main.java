@@ -670,7 +670,12 @@ public class Main {
         c.put("fuente", fuente);
         c.put("municipio", municipio);
         c.put("ciudad", municipio.equals("Región de Murcia") ? "" : municipio);
-        c.put("lugar", municipio.equals("Región de Murcia") ? "Lugar por confirmar" : municipio);
+        String lugarVisible = municipio.equals("Región de Murcia") ? "Lugar por confirmar" : municipio;
+        if (normalizarTexto(titulo).equals("control absoluto y control pruebas combinadas")) {
+            // FAMU/Alcanza Tu Meta publican expresamente la sede como "A designar".
+            lugarVisible = "Sede pendiente de asignación por FAMU";
+        }
+        c.put("lugar", lugarVisible);
         c.put("fecha", fechaFormateada);
         c.put("orden", ordenTimestamp);
         c.put("modalidad", modalidad);
