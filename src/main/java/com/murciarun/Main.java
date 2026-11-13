@@ -263,6 +263,7 @@ public class Main {
                     .timeout(18000)
                     .get();
 
+            int anioCalendario = detectarAnioCalendario(url + " " + doc.text(), hoy.getYear());
             String mesActual = null;
             for (Element fila : doc.select("tr")) {
                 List<Element> celdas = fila.select("td");
@@ -277,7 +278,7 @@ public class Main {
                 if (!diaMatcher.find()) continue;
                 int dia = Integer.parseInt(diaMatcher.group());
                 LocalDate fecha;
-                try { fecha = LocalDate.of(2027, mes, dia); }
+                try { fecha = LocalDate.of(anioCalendario, mes, dia); }
                 catch (Exception fechaInvalida) { continue; }
                 if (fecha.isBefore(hoy)) continue;
 
@@ -347,6 +348,7 @@ public class Main {
                     .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
                     .timeout(18000)
                     .get();
+            int anioCalendario = detectarAnioCalendario(url + " " + doc.text(), hoy.getYear());
             Pattern patron = Pattern.compile("(?i)\\b(\\d{1,2})\\s+de\\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\\s*[·•\\-:]\\s*([^.;]{4,100})");
             // Procesar cada párrafo/lista por separado para no mezclar el título de varias carreras.
             LinkedHashSet<String> fragmentos = new LinkedHashSet<>();
@@ -362,7 +364,7 @@ public class Main {
                     try {
                         int dia = Integer.parseInt(matcher.group(1));
                         int mes = (Integer) MESES.get(matcher.group(2).toLowerCase(Locale.ROOT));
-                        LocalDate fecha = LocalDate.of(2027, mes, dia);
+                        LocalDate fecha = LocalDate.of(anioCalendario, mes, dia);
                         if (fecha.isBefore(hoy)) continue;
                         String nombre = matcher.group(3).trim();
                         int dosPuntos = nombre.indexOf(':');
@@ -592,6 +594,15 @@ public class Main {
         }
     }
 
+    private static int detectarAnioCalendario(String texto, int defecto) {
+        Matcher matcher = Pattern.compile("\\b(20\\d{2})\\b").matcher(texto == null ? "" : texto);
+        while (matcher.find()) {
+            int anio = Integer.parseInt(matcher.group(1));
+            if (anio >= defecto) return anio;
+        }
+        return defecto;
+    }
+
     private static LocalDate parsearFecha(String texto, LocalDate hoy) {
         if (texto == null) return null;
 
@@ -610,12 +621,17 @@ public class Main {
             } catch (Exception ignored) { }
         }
 
-        Matcher rango = Pattern.compile("\\b(\\d{1,2})\\s*[-–]\\s*\\d{1,2}[./](\\d{1,2})[./](20\\d{2}|\\d{2})\\b").matcher(texto);
+        Matcher rango = Pattern.compile("\\b(\\d{1,2})\\s*[-–]\\s*(\\d{1,2})[./](\\d{1,2})[./](20\\d{2}|\\d{2})\\b").matcher(texto);
         while (rango.find()) {
             try {
-                int anio = Integer.parseInt(rango.group(3));
+                int anio = Integer.parseInt(rango.group(4));
                 if (anio < 100) anio += 2000;
-                return LocalDate.of(anio, Integer.parseInt(rango.group(2)), Integer.parseInt(rango.group(1)));
+                int diaInicio = Integer.parseInt(rango.group(1));
+                int diaFin = Integer.parseInt(rango.group(2));
+                int mes = Integer.parseInt(rango.group(3));
+                LocalDate inicio = LocalDate.of(anio, mes, diaInicio);
+                LocalDate fin = LocalDate.of(anio, mes, diaFin);
+                return inicio.isBefore(hoy) && !fin.isBefore(hoy) ? fin : inicio;
             } catch (Exception ignored) { }
         }
 
