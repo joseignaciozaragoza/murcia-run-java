@@ -184,7 +184,57 @@ public class Main {
         // 8. Plataformas de inscripción multideporte.
         rastrearRockTheSport(mapaUnico, nombresVistos);
 
+        // 9. CrossFit, crosstraining y carreras híbridas anunciadas en Murcia.
+        rastrearFitnessMurcia(mapaUnico, nombresVistos);
+
+        // 10. HYROX oficial en España (calendario del organizador).
+        rastrearPortal(mapaUnico, nombresVistos, "https://hyrox.es/eventos/", "HYROX España", "HYROX",
+                new String[]{"hyrox"}, false);
+
         return new ArrayList(mapaUnico.values());
+    }
+
+    private static void rastrearFitnessMurcia(LinkedHashMap mapaUnico, HashSet nombresVistos) {
+        String url = "https://www.streetwodzone.com/calendario/murcia";
+        LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
+        int antes = mapaUnico.size();
+        try {
+            Document doc = Jsoup.connect(url).userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                    .timeout(20000).get();
+            for (Element a : doc.select("a[href]")) {
+                String href = a.attr("abs:href");
+                if (!href.startsWith("http") || href.equals(url) || href.contains("#")) continue;
+                Element contenedor = obtenerContenedorFicha(a);
+                String contexto = (contenedor != null ? contenedor.text() : a.text()).replaceAll("\\s+", " ").trim();
+                String normal = normalizarTexto(contexto + " " + href);
+                if (!(normal.contains("crossfit") || normal.contains("crosstraining") || normal.contains("throwdown")
+                        || normal.contains("hyrox") || normal.contains("hybrid") || normal.contains("hibrida")
+                        || normal.contains("wod") || normal.contains("fitness race"))) continue;
+                String titulo = limpiarTituloCarrera(extraerTituloReal(a, contenedor, a.text()));
+                if (!esTituloValido(titulo)) continue;
+                LocalDate fecha = parsearFecha(contexto, hoy);
+                if (fecha == null || fecha.isBefore(hoy)) continue;
+                String modalidad = detectarModalidad(titulo + " " + contexto, "CrossFit");
+                String municipio = detectarMunicipio(contexto);
+                String imagen = extraerImagenEvento(contenedor);
+                if (imagen == null) imagen = obtenerImagenDetalle(href);
+                registrarCarrera(mapaUnico, nombresVistos, titulo, href, "StreetWOD", municipio, fecha, modalidad, imagen);
+            }
+            System.out.println("OK -> StreetWOD añadió " + (mapaUnico.size() - antes) + " pruebas CrossFit/híbridas de Murcia.");
+        } catch (Exception e) { System.out.println("Aviso StreetWOD: " + e.getMessage()); }
+    }
+
+    private static String obtenerImagenDetalle(String url) {
+        try {
+            Document doc = Jsoup.connect(url).userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                    .timeout(9000).get();
+            Element og = doc.selectFirst("meta[property=og:image], meta[name=twitter:image]");
+            if (og != null) {
+                String image = og.attr("content");
+                if (image.startsWith("https://") || image.startsWith("http://")) return image;
+            }
+            return extraerImagenEvento(doc.body());
+        } catch (Exception e) { return null; }
     }
 
     private static String extraerImagenEvento(Element contenedor) {
@@ -457,6 +507,11 @@ public class Main {
 
                 String modalidad = detectarModalidad(titulo, modalidadPorDefecto);
                 String imagen = extraerImagenEvento(contenedor);
+                // Si el bloque del calendario no lleva cartel, consulta metadatos Open Graph de la ficha.
+                if (imagen == null && detallesConsultados < 45) {
+                    imagen = obtenerImagenDetalle(href);
+                    detallesConsultados++;
+                }
                 registrarCarrera(mapaUnico, nombresVistos, titulo, href, fuente, municipio, fechaDetectada, modalidad, imagen);
             }
             System.out.println("OK -> " + fuente + " (" + urlPortal + ") -> " + mapaUnico.size() + " acumuladas.");
@@ -555,11 +610,21 @@ public class Main {
             } catch (Exception ignored) { }
         }
 
-        Matcher m1 = Pattern.compile("\\b(\\d{1,2})[/\\-](\\d{1,2})[/\\-](20\\d{2})\\b").matcher(texto);
+        Matcher rango = Pattern.compile("\\b(\\d{1,2})\\s*[-–]\\s*\\d{1,2}[./](\\d{1,2})[./](20\\d{2}|\\d{2})\\b").matcher(texto);
+        while (rango.find()) {
+            try {
+                int anio = Integer.parseInt(rango.group(3));
+                if (anio < 100) anio += 2000;
+                return LocalDate.of(anio, Integer.parseInt(rango.group(2)), Integer.parseInt(rango.group(1)));
+            } catch (Exception ignored) { }
+        }
+
+        Matcher m1 = Pattern.compile("\\b(\\d{1,2})[./\\-](\\d{1,2})[./\\-](20\\d{2}|\\d{2})\\b").matcher(texto);
         while (m1.find()) {
             try {
-                return LocalDate.of(Integer.parseInt(m1.group(3)),
-                        Integer.parseInt(m1.group(2)), Integer.parseInt(m1.group(1)));
+                int anio = Integer.parseInt(m1.group(3));
+                if (anio < 100) anio += 2000;
+                return LocalDate.of(anio, Integer.parseInt(m1.group(2)), Integer.parseInt(m1.group(1)));
             } catch (Exception ignored) { }
         }
 
@@ -678,6 +743,8 @@ public class Main {
         alias.put("fuente alamo", "Fuente Álamo");
         alias.put("villanueva del rio segura", "Villanueva del Río Segura");
         alias.put("aguilas", "Águilas");
+        alias.put("los alcazares", "Los Alcázares");
+        alias.put("garres y lages", "Murcia");
         alias.put("calabardina", "Águilas");
         alias.put("los arejos", "Águilas");
         alias.put("cuesta de gos", "Águilas");
@@ -737,7 +804,10 @@ public class Main {
     }
 
     private static String detectarModalidad(String titulo, String defecto) {
-        String lower = titulo.toLowerCase();
+        String lower = normalizarTexto(titulo);
+        if (lower.contains("hyrox")) return "HYROX";
+        if (lower.contains("crossfit") || lower.contains("crosstraining") || lower.contains("throwdown") || lower.contains("wod")) return "CrossFit";
+        if (lower.contains("hybrid") || lower.contains("hibrida") || lower.contains("hibrido") || lower.contains("fitness race")) return "Híbrida";
         if (lower.contains("triatl")) return "Triatlón";
         if (lower.contains("duatl")) return "Duatlón";
         if (lower.contains("acuatl")) return "Acuatlón";
