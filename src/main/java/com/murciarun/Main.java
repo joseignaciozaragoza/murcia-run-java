@@ -99,6 +99,12 @@ public class Main {
                 HashMap evento = (HashMap) obj;
                 String ciudad = String.valueOf(evento.getOrDefault("municipio", "Ciudad por confirmar"));
                 resumenCiudades.put(ciudad, resumenCiudades.getOrDefault(ciudad, 0) + 1);
+                if (ciudad.equals("Región de Murcia")) {
+                    System.out.println("CIUDAD_SIN_IDENTIFICAR -> " + evento.get("nombre")
+                            + " | fuente=" + evento.get("fuente")
+                            + " | fecha=" + evento.get("fecha")
+                            + " | url=" + evento.get("url_inscripcion"));
+                }
                 if (normalizarTexto(String.valueOf(evento.get("nombre"))).contains("campo a traves")) {
                     System.out.println("CAMPO_A_TRAVES -> " + evento.get("nombre") + " | ciudad=" + ciudad
                             + " | cartel=" + (evento.get("imagen") != null));
