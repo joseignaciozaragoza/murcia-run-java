@@ -285,9 +285,11 @@ public class Main {
         Set<String> publicadas = new HashSet<>(Arrays.asList(p.split(" ")));
         publicadas.removeAll(stop);
         if (palabras.isEmpty()) return false;
+        int esperadas = palabras.size();
         palabras.retainAll(publicadas);
-        return palabras.size() >= Math.ceil(Math.min(3, palabras.size() + publicadas.size()) * 0.6)
-                && palabras.size() >= Math.ceil(Math.min(3, (double) palabras.size() / Math.max(1, publicadas.size())) * 1.0);
+        int coincidencias = palabras.size();
+        return coincidencias >= Math.min(2, esperadas)
+                && ((double) coincidencias / esperadas) >= 0.6;
     }
 
     private static void rastrearCalendarioFTRM(LinkedHashMap mapaUnico, HashMap nombresVistos) {
