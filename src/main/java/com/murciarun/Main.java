@@ -221,50 +221,13 @@ public class Main {
         // 8. Plataformas de inscripción multideporte.
         rastrearRockTheSport(mapaUnico, nombresVistos);
 
-        // 9. CrossFit, crosstraining y carreras híbridas anunciadas en Murcia.
-        rastrearFitnessMurcia(mapaUnico, nombresVistos);
+        // Se desactiva StreetWODZone: fuente retirada por datos y asociaciones incorrectas.
 
         // 10. HYROX oficial en España (calendario del organizador).
         rastrearPortal(mapaUnico, nombresVistos, "https://hyrox.es/eventos/", "HYROX España", "HYROX",
                 new String[]{"hyrox"}, true);
 
         return new ArrayList(mapaUnico.values());
-    }
-
-    private static void rastrearFitnessMurcia(LinkedHashMap mapaUnico, HashMap nombresVistos) {
-        String url = "https://www.streetwodzone.com/calendario/murcia";
-        LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
-        int antes = mapaUnico.size();
-        try {
-            Document doc = Jsoup.connect(url).userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
-                    .timeout(20000).get();
-            for (Element a : doc.select("a[href]")) {
-                String href = a.attr("abs:href");
-                if (!href.startsWith("http") || href.equals(url) || href.contains("#")) continue;
-                Element contenedor = obtenerContenedorFicha(a);
-                String contexto = (contenedor != null ? contenedor.text() : a.text()).replaceAll("\\s+", " ").trim();
-                String normal = normalizarTexto(contexto + " " + href);
-                if (!(normal.contains("crossfit") || normal.contains("crosstraining") || normal.contains("throwdown")
-                        || normal.contains("hyrox") || normal.contains("hybrid") || normal.contains("hibrida")
-                        || normal.contains("wod") || normal.contains("fitness race"))) continue;
-                String titulo = limpiarTituloCarrera(extraerTituloReal(a, contenedor, a.text()));
-                if (!esTituloValido(titulo) || esTituloPocoDescriptivo(titulo)) {
-                    String tituloDetalle = obtenerTituloDetalle(href);
-                    if (esTituloValido(tituloDetalle)) titulo = limpiarTituloCarrera(tituloDetalle);
-                }
-                if (!esTituloValido(titulo)) continue;
-                LocalDate fecha = parsearFecha(contexto, hoy);
-                if (fecha == null) fecha = parsearFecha(obtenerTextoDetalle(href), hoy);
-                if (fecha == null || fecha.isBefore(hoy)) continue;
-                String modalidad = detectarModalidad(titulo + " " + contexto, "CrossFit");
-                String municipio = detectarMunicipioFicha(contenedor);
-                if (municipio.equals("Región de Murcia")) municipio = obtenerMunicipioDetalle(href);
-                String imagen = extraerImagenEvento(contenedor);
-                if (imagen == null) imagen = obtenerImagenDetalle(href);
-                registrarCarrera(mapaUnico, nombresVistos, titulo, href, "StreetWOD", municipio, fecha, modalidad, imagen);
-            }
-            System.out.println("OK -> StreetWOD añadió " + (mapaUnico.size() - antes) + " pruebas CrossFit/híbridas de Murcia.");
-        } catch (Exception e) { System.out.println("Aviso StreetWOD: " + e.getMessage()); }
     }
 
     private static String obtenerTituloDetalle(String url) {
