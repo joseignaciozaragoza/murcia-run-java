@@ -405,7 +405,9 @@ public class Main {
 
                 String municipio = detectarMunicipio(celdas.get(2).text());
                 Element enlace = fila.select("a[href]").first();
-                String destino = enlace != null ? enlace.attr("abs:href") : url;
+                String destino = enlace != null ? enlace.attr("abs:href")
+                        : url + "#evento-" + normalizarTexto(nombre).replace(" ", "-")
+                                + "-" + fecha.toString() + "-" + normalizarTexto(municipio).replace(" ", "-");
                 String imagen = extraerImagenEvento(fila);
 
                 registrarCarrera(mapaUnico, nombresVistos, nombre, destino, "FNRM",
@@ -462,7 +464,8 @@ public class Main {
                         }
                         String destino = enlaceEvento != null ? enlaceEvento.attr("abs:href") : "";
                         if (destino.isEmpty() || destino.equals(url)) {
-                            destino = url + "#evento-" + nombreNormalizado.replace(" ", "-");
+                            destino = url + "#evento-" + nombreNormalizado.replace(" ", "-")
+                                    + "-" + fecha.toString() + "-" + normalizarTexto(municipio).replace(" ", "-");
                         }
                         String imagen = extraerImagenEvento(bloque);
                         if (imagen == null && enlaceEvento != null) imagen = obtenerImagenDetalle(destino);
@@ -672,7 +675,10 @@ public class Main {
         String claveNombre = normalizarTexto(titulo).replaceAll("[^a-z0-9]", "");
         String claveFecha = fechaDetectada != null ? fechaDetectada.toString() : "sin-fecha";
         String claveMunicipio = normalizarTexto(municipio).replaceAll("[^a-z0-9]", "");
-        String claveEvento = claveNombre + "|" + claveFecha + "|" + claveMunicipio;
+        // La modalidad forma parte de la identidad: una carrera, un duatlón y una
+        // prueba de natación pueden compartir nombre, fecha y municipio sin ser duplicados.
+        String claveModalidad = normalizarTexto(modalidad).replaceAll("[^a-z0-9]", "");
+        String claveEvento = claveNombre + "|" + claveFecha + "|" + claveMunicipio + "|" + claveModalidad;
         HashMap eventoPrevio = (HashMap) nombresVistos.get(claveEvento);
         if (eventoPrevio != null) {
             // Si otra fuente aporta el cartel o una sede más precisa, completar la ficha existente.
