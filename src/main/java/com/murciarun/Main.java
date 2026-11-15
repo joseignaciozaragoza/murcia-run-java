@@ -322,7 +322,7 @@ public class Main {
                 nombresFtrm.add(claveNombre);
 
                 registrarCarrera(mapaUnico, nombresVistos, nombre, destino, "FTRM",
-                        municipio, fecha, modalidad, extraerImagenEvento(fila));
+                        municipio, fecha, modalidad, null);
                 if (modalidad.equals("Duatlón")) duatlonesFtrm++;
             }
             System.out.println("OK -> FTRM añadió " + (mapaUnico.size() - antes) + " pruebas futuras; duatlones incorporados: " + duatlonesFtrm + ".");
@@ -354,7 +354,7 @@ public class Main {
                 String municipio = detectarMunicipio(celdas.get(2).text());
                 Element enlace = fila.select("a[href]").first();
                 String destino = enlace != null ? enlace.attr("abs:href") : url;
-                String imagen = extraerImagenEvento(fila);
+                String imagen = null;
 
                 registrarCarrera(mapaUnico, nombresVistos, nombre, destino, "FNRM",
                         municipio, fecha, "Natación", imagen);
@@ -415,10 +415,8 @@ public class Main {
                         if (destino.isEmpty() || destino.equals(url)) {
                             destino = url + "#evento-" + nombreNormalizado.replace(" ", "-");
                         }
-                        // Extraer únicamente imágenes contenidas en este fragmento.
-                        // Nunca reutilizar una imagen ya asociada a otra prueba FMRM.
-                        String imagen = extraerImagenEvento(bloque);
-                        if (imagen == null && enlaceEvento != null) imagen = obtenerImagenDetalle(destino);
+                        // Solo aceptar la imagen Open Graph de la ficha individual, nunca del bloque.
+                        String imagen = enlaceEvento != null ? obtenerImagenDetalle(destino) : null;
                         if (imagen != null && !cartelesFMRMAsignados.add(imagen)) imagen = null;
 
                         String municipio = detectarMunicipioFicha(bloque);
