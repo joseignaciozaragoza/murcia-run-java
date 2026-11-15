@@ -250,18 +250,44 @@ public class Main {
                 || n.matches("(evento|prueba|competicion)\\s*\\d*");
     }
 
-    private static String obtenerImagenDetalle(String url) {
+    private static String obtenerImagenDetalle(String url, String tituloEsperado) {
         try {
             Document doc = Jsoup.connect(url).userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
                     .timeout(9000).get();
-            Element og = doc.selectFirst("meta[property=og:image], meta[name=twitter:image]");
-            if (og != null) {
-                String image = og.attr("content");
-                if (image.startsWith("https://") || image.startsWith("http://")) return image;
+            Element metaTitulo = doc.selectFirst("meta[property=og:title], meta[name=twitter:title]");
+            String tituloFicha = metaTitulo != null ? metaTitulo.attr("content") : "";
+            if (tituloFicha.trim().isEmpty()) {
+                Element h1 = doc.selectFirst("h1");
+                if (h1 != null) tituloFicha = h1.text();
             }
-            // No usar la primera imagen del cuerpo: suele ser un logo, banner o cartel de otra prueba.
+            // El cartel solo se acepta si los metadatos identifican la misma prueba.
+            if (!coincideTituloEvento(tituloEsperado, tituloFicha)) return null;
+            Element og = doc.selectFirst("meta[property=og:image]");
+            if (og != null) {
+                String image = og.attr("content").trim();
+                String lower = image.toLowerCase(Locale.ROOT);
+                if ((image.startsWith("https://") || image.startsWith("http://"))
+                        && !lower.contains("logo") && !lower.contains("avatar")
+                        && !lower.contains("placeholder") && !lower.endsWith(".svg")) return image;
+            }
             return null;
         } catch (Exception e) { return null; }
+    }
+
+    private static boolean coincideTituloEvento(String esperado, String publicado) {
+        String e = normalizarTexto(esperado);
+        String p = normalizarTexto(publicado);
+        if (e.length() < 6 || p.length() < 6) return false;
+        if (p.contains(e) || e.contains(p)) return true;
+        Set<String> stop = new HashSet<>(Arrays.asList("de", "del", "la", "el", "los", "las", "y", "en", "por", "para", "2026", "2027"));
+        Set<String> palabras = new HashSet<>(Arrays.asList(e.split(" ")));
+        palabras.removeAll(stop);
+        Set<String> publicadas = new HashSet<>(Arrays.asList(p.split(" ")));
+        publicadas.removeAll(stop);
+        if (palabras.isEmpty()) return false;
+        palabras.retainAll(publicadas);
+        return palabras.size() >= Math.ceil(Math.min(3, palabras.size() + publicadas.size()) * 0.6)
+                && palabras.size() >= Math.ceil(Math.min(3, (double) palabras.size() / Math.max(1, publicadas.size())) * 1.0);
     }
 
     private static void rastrearCalendarioFTRM(LinkedHashMap mapaUnico, HashMap nombresVistos) {
@@ -416,7 +442,7 @@ public class Main {
                             destino = url + "#evento-" + nombreNormalizado.replace(" ", "-");
                         }
                         // Solo aceptar la imagen Open Graph de la ficha individual, nunca del bloque.
-                        String imagen = enlaceEvento != null ? obtenerImagenDetalle(destino) : null;
+                        String imagen = enlaceEvento != null ? obtenerImagenDetalle(destino, nombre) : null;
                         if (imagen != null && !cartelesFMRMAsignados.add(imagen)) imagen = null;
 
                         String municipio = detectarMunicipioFicha(bloque);
@@ -574,7 +600,7 @@ public class Main {
                 String imagen = null;
                 // Si el bloque del calendario no lleva cartel, consulta metadatos Open Graph de la ficha.
                 if (imagen == null && detallesConsultados < 45) {
-                    imagen = obtenerImagenDetalle(href);
+                    imagen = obtenerImagenDetalle(href, titulo);
                     detallesConsultados++;
                 }
                 registrarCarrera(mapaUnico, nombresVistos, titulo, href, fuente, municipio, fechaDetectada, modalidad, imagen);
