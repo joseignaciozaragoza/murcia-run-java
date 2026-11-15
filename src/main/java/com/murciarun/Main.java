@@ -582,12 +582,10 @@ public class Main {
                 if (titulo.contains("2024") || titulo.contains("2025")) continue;
 
                 String contextoBusqueda = titulo + " " + textoCompleto;
+                // La ubicación solo se obtiene de campos de sede/localidad o de la ficha oficial.
+                // Nunca se deduce buscando nombres de municipios en el título o en la descripción:
+                // eso confundía menciones y sedes de otros eventos.
                 String municipio = detectarMunicipioFicha(contenedor);
-                // Muchos calendarios muestran la localidad como texto independiente dentro de la tarjeta,
-                // sin usar itemprop ni una etiqueta "Localidad:". Buscar también en el título y tarjeta.
-                if (municipio.equals("Región de Murcia")) {
-                    municipio = detectarMunicipio(titulo + " " + textoCompleto);
-                }
                 LocalDate fechaDetectada = parsearFecha(contextoBusqueda, hoy);
 
                 if ((fechaDetectada == null || municipio.equals("Región de Murcia")) && detallesConsultados < 80) {
@@ -646,6 +644,7 @@ public class Main {
                                          LocalDate fechaDetectada,
                                          String modalidad,
                                          String imagen) {
+        municipio = corregirMunicipioEvento(titulo, municipio);
         if (mapaUnico.containsKey(href)) {
             // Si dos calendarios publican el mismo enlace, conservar la ficha y completar ciudad/cartel
             // cuando la segunda fuente aporta información más precisa.
@@ -879,11 +878,13 @@ public class Main {
                 .replaceAll("[^a-z0-9]+", " ").trim();
     }
 
-    // Lee únicamente campos de ubicación de la ficha, no el texto completo del portal (menús y pie incluidos).
+    // Solo acepta campos HTML que representan explícitamente la sede o localidad.
+    // No analiza el texto completo de la tarjeta: puede contener nombres de otras ciudades.
     private static String detectarMunicipioFicha(Element ficha) {
         if (ficha == null) return "Región de Murcia";
-        for (Element e : ficha.select("[itemprop=addressLocality], [itemprop=address], [itemprop=location], .event-location, .event-venue, .venue, .location, .place, [class*=location], [class*=venue]")) {
+        for (Element e : ficha.select("[itemprop=addressLocality], .event-location, .event-venue, .venue, .location, .place, [class*=location], [class*=venue]")) {
             String candidate = e.text().trim();
+            if (candidate.isEmpty()) continue;
             String municipio = detectarMunicipio(candidate);
             if (!municipio.equals("Región de Murcia")) return municipio;
         }
@@ -892,11 +893,14 @@ public class Main {
             String municipio = detectarMunicipio(label.group(1));
             if (!municipio.equals("Región de Murcia")) return municipio;
         }
-        // FAMU y otros calendarios colocan la localidad en una línea suelta de la propia tarjeta
-        // (por ejemplo "LORCA" debajo del nombre), sin etiqueta ni atributo HTML.
-        String municipioTarjeta = detectarMunicipio(ficha.text());
-        if (!municipioTarjeta.equals("Región de Murcia")) return municipioTarjeta;
         return "Región de Murcia";
+    }
+
+    // Correcciones respaldadas por la ficha oficial del evento; se aplican en cada sincronización.
+    private static String corregirMunicipioEvento(String titulo, String municipio) {
+        String nombre = normalizarTexto(titulo);
+        if (nombre.contains("sendero azul") && nombre.contains("alamillo")) return "Mazarrón";
+        return municipio == null || municipio.trim().isEmpty() ? "Región de Murcia" : municipio;
     }
 
     // En la ficha oficial se priorizan datos estructurados y campos de ubicación etiquetados.
@@ -934,8 +938,9 @@ public class Main {
                 String municipio = detectarMunicipio(etiquetaVisible.group(1));
                 if (!municipio.equals("Región de Murcia")) return municipio;
             }
-            String municipioContenido = detectarMunicipio(textoPrincipal);
-            if (!municipioContenido.equals("Región de Murcia")) return municipioContenido;
+            // No se busca un municipio en todo el contenido: podría aparecer en una noticia,
+            // pie de página o referencia a otra prueba. Si no hay un campo de sede fiable,
+            // dejamos la localidad pendiente en lugar de inventarla.
         } catch (Exception ignored) { }
         return "Región de Murcia";
     }
