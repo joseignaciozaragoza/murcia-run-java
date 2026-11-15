@@ -3,6 +3,13 @@ name: Verificación MurciaRun
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - 'src/main/java/**'
+      - 'public/index.html'
+      - 'pom.xml'
+      - '.github/workflows/verify.yml'
   workflow_dispatch:
 
 permissions:
