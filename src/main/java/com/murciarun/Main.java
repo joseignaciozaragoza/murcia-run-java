@@ -42,7 +42,7 @@ public class Main {
 
     private static final List TEXTOS_BASURA = Arrays.asList(
             "inscríbete", "inscribete", "inscribirme", "inscripción", "inscripcion",
-            "inscritos", "lista de espera", "el organizador", "listado de",
+            "inscritos", "inscribirse", "inscribirme", "lista de espera", "el organizador", "listado de",
             "directo", "cronometraje", "servicios", "quienes somos", "blog", "reglamento", "resultados", "clasificaciones", "ver más", "leer más",
             "entradas recientes", "calendario", "inicio", "contacto", "aviso legal",
             "política de privacidad", "cookies", "noticias", "más info", "mas info",
@@ -262,22 +262,6 @@ public class Main {
             // No usar la primera imagen del cuerpo: suele ser un logo, banner o cartel de otra prueba.
             return null;
         } catch (Exception e) { return null; }
-    }
-
-    private static String extraerImagenEvento(Element contenedor) {
-        if (contenedor == null) return null;
-        for (Element img : contenedor.select("img")) {
-            String src = img.hasAttr("abs:src") ? img.attr("abs:src") : "";
-            if (src.isEmpty()) src = img.attr("data-src");
-            if (src.isEmpty()) src = img.attr("data-lazy-src");
-            String lower = src.toLowerCase(Locale.ROOT);
-            if ((src.startsWith("https://") || src.startsWith("http://"))
-                    && !lower.contains("logo") && !lower.contains("avatar")
-                    && !lower.contains("icon") && !lower.endsWith(".svg")) {
-                return src;
-            }
-        }
-        return null;
     }
 
     private static void rastrearCalendarioFTRM(LinkedHashMap mapaUnico, HashMap nombresVistos) {
@@ -545,6 +529,11 @@ public class Main {
 
                 String tituloRaw = extraerTituloReal(a, contenedor, textoEnlace);
                 String titulo = limpiarTituloCarrera(tituloRaw);
+                // La ficha FAMU usa este texto genérico en el encabezado, pero el enlace identifica la prueba.
+                if (normalizarTexto(titulo).equals("competicion federada oficial")
+                        && href.toLowerCase(Locale.ROOT).contains("control-absoluto-y-control-pruebas-combinadas")) {
+                    titulo = "Control Absoluto y Control Pruebas Combinadas";
+                }
                 if (!esTituloValido(titulo) || esTituloPocoDescriptivo(titulo)) {
                     String tituloDetalle = obtenerTituloDetalle(href);
                     if (esTituloValido(tituloDetalle)) titulo = limpiarTituloCarrera(tituloDetalle);
@@ -852,7 +841,8 @@ public class Main {
         Set genericos = new HashSet(Arrays.asList(
                 "running", "triatlon", "duatlon", "acuatlon", "natacion", "atletismo",
                 "asfalto", "trail", "carreras", "carrera", "eventos", "evento",
-                "pruebas deportivas", "eventos deportivos", "calendario deportivo"));
+                "pruebas deportivas", "eventos deportivos", "calendario deportivo",
+                "competicion federada oficial"));
         return !genericos.contains(lower);
     }
 
