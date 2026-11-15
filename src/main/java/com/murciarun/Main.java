@@ -258,7 +258,6 @@ public class Main {
                 if (fecha == null || fecha.isBefore(hoy)) continue;
                 String modalidad = detectarModalidad(titulo + " " + contexto, "CrossFit");
                 String municipio = detectarMunicipioFicha(contenedor);
-                if (municipio.equals("Región de Murcia")) municipio = detectarMunicipio(titulo + " " + contexto);
                 if (municipio.equals("Región de Murcia")) municipio = obtenerMunicipioDetalle(href);
                 String imagen = extraerImagenEvento(contenedor);
                 if (imagen == null) imagen = obtenerImagenDetalle(href);
@@ -468,7 +467,10 @@ public class Main {
                         String imagen = extraerImagenEvento(bloque);
                         if (imagen == null && enlaceEvento != null) imagen = obtenerImagenDetalle(destino);
 
-                        String municipio = detectarMunicipio(linea + " " + bloque.text());
+                        String municipio = detectarMunicipioFicha(bloque);
+                        if (municipio.equals("Región de Murcia") && !destino.equals(url)) {
+                            municipio = obtenerMunicipioDetalle(destino);
+                        }
                         registrarCarrera(mapaUnico, nombresVistos, nombre, destino, "FMRM",
                                 municipio, fecha, "Trail", imagen);
                     } catch (Exception ignored) { }
