@@ -259,7 +259,8 @@ public class Main {
                 String image = og.attr("content");
                 if (image.startsWith("https://") || image.startsWith("http://")) return image;
             }
-            return extraerImagenEvento(doc.body());
+            // No usar la primera imagen del cuerpo: suele ser un logo, banner o cartel de otra prueba.
+            return null;
         } catch (Exception e) { return null; }
     }
 
@@ -581,7 +582,9 @@ public class Main {
                 }
 
                 String modalidad = detectarModalidad(titulo + " " + textoCompleto, modalidadPorDefecto);
-                String imagen = extraerImagenEvento(contenedor);
+                // Nunca asociar imágenes de una tarjeta amplia: puede contener varias pruebas.
+                // Solo se acepta la imagen declarada por la ficha individual (Open Graph). 
+                String imagen = null;
                 // Si el bloque del calendario no lleva cartel, consulta metadatos Open Graph de la ficha.
                 if (imagen == null && detallesConsultados < 45) {
                     imagen = obtenerImagenDetalle(href);
@@ -625,10 +628,7 @@ public class Main {
                 anterior.put("ciudad", municipio);
                 anterior.put("lugar", municipio);
             }
-            if ((anterior.get("imagen") == null || String.valueOf(anterior.get("imagen")).isEmpty())
-                    && imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
-                anterior.put("imagen", imagen);
-            }
+            // La misma URL identifica la misma ficha; solo completar su cartel si la ficha lo aporta.
             if (fechaDetectada != null) {
                 anterior.put("fecha", fechaDetectada.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
                 anterior.put("orden", fechaDetectada.toEpochDay());
@@ -644,11 +644,8 @@ public class Main {
         String claveEvento = claveNombre + "|" + claveFecha + "|" + claveMunicipio;
         HashMap eventoPrevio = (HashMap) nombresVistos.get(claveEvento);
         if (eventoPrevio != null) {
-            // Si otra fuente aporta el cartel o una sede más precisa, completar la ficha existente.
-            if ((eventoPrevio.get("imagen") == null || String.valueOf(eventoPrevio.get("imagen")).isEmpty())
-                    && imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
-                eventoPrevio.put("imagen", imagen);
-            }
+            // No mezclar carteles de fuentes distintas por coincidencia de nombre/fecha/sede.
+            // Se conserva el cartel verificado de la primera ficha encontrada.
             if ((eventoPrevio.get("municipio") == null || "Región de Murcia".equals(eventoPrevio.get("municipio")))
                     && municipio != null && !"Región de Murcia".equals(municipio)) {
                 eventoPrevio.put("municipio", municipio);
@@ -681,9 +678,8 @@ public class Main {
         c.put("fecha", fechaFormateada);
         c.put("orden", ordenTimestamp);
         c.put("modalidad", modalidad);
-        if (imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
-            c.put("imagen", imagen);
-        }
+        // Escribir también null para retirar carteles antiguos que se asociaron por error.
+        c.put("imagen", imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://")) ? imagen : null);
         c.put("actualizado_el", new Date().toString());
         nombresVistos.put(claveEvento, c);
         mapaUnico.put(href, c);
