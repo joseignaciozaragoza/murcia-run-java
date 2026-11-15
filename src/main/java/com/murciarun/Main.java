@@ -330,6 +330,7 @@ public class Main {
             int anioCalendario = detectarAnioCalendario(url + " " + doc.text(), hoy.getYear());
             String mesActual = null;
             int duatlonesFtrm = 0;
+            HashSet<String> nombresFtrm = new HashSet<>();
             for (Element fila : doc.select("tr")) {
                 List<Element> celdas = fila.select("td");
                 if (celdas.size() < 6) continue;
@@ -350,22 +351,34 @@ public class Main {
                 String nombre = limpiarTituloCarrera(celdas.get(2).text());
                 if (!esTituloValido(nombre)) continue;
 
-                String municipioTexto = celdas.get(5).text();
+                String municipioTexto = celdas.get(5).text().trim();
                 String municipio = detectarMunicipio(municipioTexto);
-                // No incorporar sedes fuera de la Región ni sedes todavía sin asignar.
+                // Orihuela pertenece a Alicante; no se incorpora al calendario regional.
+                if (normalizarTexto(municipioTexto).contains("orihuela")) continue;
                 if (municipio.equals("Región de Murcia")) continue;
 
                 String tipo = normalizarTexto(celdas.get(3).text());
                 String modalidad = tipo.contains("acuatlon") ? "Acuatlón"
                         : tipo.contains("duatlon") ? "Duatlón" : "Triatlón";
-                if (modalidad.equals("Duatlón")) duatlonesFtrm++;
 
+                // Algunas filas no tienen enlace propio. Usar una URL estable y única por evento
+                // evita que todas colisionen en el mismo documento de Firestore.
                 Element enlace = fila.select("a[href]").first();
-                String destino = enlace != null ? enlace.attr("abs:href") : url;
+                String baseDestino = enlace != null ? enlace.attr("abs:href") : url;
+                String claveEvento = normalizarTexto(nombre).replace(" ", "-") + "-"
+                        + fecha.toString() + "-" + normalizarTexto(municipio).replace(" ", "-");
+                String destino = baseDestino + (baseDestino.contains("#") ? "-" : "#") + claveEvento;
+
+                // Hay pruebas de menores con el mismo nombre en distintas sedes.
+                String claveNombre = normalizarTexto(nombre);
+                if (nombresFtrm.contains(claveNombre)) nombre = nombre + " - " + municipio;
+                nombresFtrm.add(claveNombre);
+
                 registrarCarrera(mapaUnico, nombresVistos, nombre, destino, "FTRM",
                         municipio, fecha, modalidad, extraerImagenEvento(fila));
+                if (modalidad.equals("Duatlón")) duatlonesFtrm++;
             }
-            System.out.println("OK -> FTRM añadió " + (mapaUnico.size() - antes) + " pruebas futuras; duatlones detectados: " + duatlonesFtrm + ".");
+            System.out.println("OK -> FTRM añadió " + (mapaUnico.size() - antes) + " pruebas futuras; duatlones incorporados: " + duatlonesFtrm + ".");
         } catch (Exception e) {
             System.out.println("Aviso FTRM: " + e.getMessage());
         }
