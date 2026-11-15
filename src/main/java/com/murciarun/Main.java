@@ -181,7 +181,7 @@ public class Main {
 
     private static ArrayList extraerTodasLasCarreras() {
         LinkedHashMap mapaUnico = new LinkedHashMap();
-        HashSet nombresVistos = new HashSet();
+        HashMap nombresVistos = new HashMap();
 
         // 1. Alcanza Tu Meta
         rastrearPortal(mapaUnico, nombresVistos, "https://www.alcanzatumeta.es/", "Alcanza Tu Meta", "Asfalto",
@@ -231,7 +231,7 @@ public class Main {
         return new ArrayList(mapaUnico.values());
     }
 
-    private static void rastrearFitnessMurcia(LinkedHashMap mapaUnico, HashSet nombresVistos) {
+    private static void rastrearFitnessMurcia(LinkedHashMap mapaUnico, HashMap nombresVistos) {
         String url = "https://www.streetwodzone.com/calendario/murcia";
         LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
         int antes = mapaUnico.size();
@@ -316,7 +316,7 @@ public class Main {
         return null;
     }
 
-    private static void rastrearCalendarioFTRM(LinkedHashMap mapaUnico, HashSet nombresVistos) {
+    private static void rastrearCalendarioFTRM(LinkedHashMap mapaUnico, HashMap nombresVistos) {
         String url = "https://trimurcia.es/calendario-2027";
         LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
         int antes = mapaUnico.size();
@@ -383,7 +383,7 @@ public class Main {
         }
     }
 
-    private static void rastrearCalendarioFNRM(LinkedHashMap mapaUnico, HashSet nombresVistos) {
+    private static void rastrearCalendarioFNRM(LinkedHashMap mapaUnico, HashMap nombresVistos) {
         String url = "https://fnrm.es/aguas-abiertas-competiciones/";
         LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
         int antes = mapaUnico.size();
@@ -417,7 +417,7 @@ public class Main {
         }
     }
 
-    private static void rastrearCalendarioFMRM(LinkedHashMap mapaUnico, HashSet nombresVistos) {
+    private static void rastrearCalendarioFMRM(LinkedHashMap mapaUnico, HashMap nombresVistos) {
         String url = "https://www.fmrm.net/competiciones/competiciones-oficiales-de-carreras-por-montana/toda-la-actualidad/2288-calendario-cxm-2027-nueve-citas-con-las-carreras-por-montana-en-la-region-de-murcia";
         LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
         int antes = mapaUnico.size();
@@ -482,7 +482,7 @@ public class Main {
         }
     }
 
-    private static void rastrearRockTheSport(LinkedHashMap mapaUnico, HashSet nombresVistos) {
+    private static void rastrearRockTheSport(LinkedHashMap mapaUnico, HashMap nombresVistos) {
         LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
         int antes = mapaUnico.size();
 
@@ -525,7 +525,7 @@ public class Main {
     }
 
     private static void rastrearPortal(LinkedHashMap mapaUnico,
-                                       HashSet nombresVistos,
+                                       HashMap nombresVistos,
                                        String urlPortal,
                                        String fuente,
                                        String modalidadPorDefecto,
@@ -627,7 +627,7 @@ public class Main {
     }
 
     private static void registrarCarrera(LinkedHashMap mapaUnico,
-                                         HashSet nombresVistos,
+                                         HashMap nombresVistos,
                                          String titulo,
                                          String href,
                                          String fuente,
@@ -638,7 +638,7 @@ public class Main {
     }
 
     private static void registrarCarrera(LinkedHashMap mapaUnico,
-                                         HashSet nombresVistos,
+                                         HashMap nombresVistos,
                                          String titulo,
                                          String href,
                                          String fuente,
@@ -667,10 +667,27 @@ public class Main {
             return;
         }
 
-        // Deduplicar tambien por nombre normalizado para no repetir la misma carrera
-        String claveNombre = titulo.toLowerCase().replaceAll("[^a-z0-9]", "");
-        if (claveNombre.length() > 8 && nombresVistos.contains(claveNombre)) return;
-        nombresVistos.add(claveNombre);
+        // Deduplicar por nombre + fecha + municipio. El nombre por sí solo no identifica
+        // una prueba: puede repetirse en distintas ediciones, localidades o disciplinas.
+        String claveNombre = normalizarTexto(titulo).replaceAll("[^a-z0-9]", "");
+        String claveFecha = fechaDetectada != null ? fechaDetectada.toString() : "sin-fecha";
+        String claveMunicipio = normalizarTexto(municipio).replaceAll("[^a-z0-9]", "");
+        String claveEvento = claveNombre + "|" + claveFecha + "|" + claveMunicipio;
+        HashMap eventoPrevio = (HashMap) nombresVistos.get(claveEvento);
+        if (eventoPrevio != null) {
+            // Si otra fuente aporta el cartel o una sede más precisa, completar la ficha existente.
+            if ((eventoPrevio.get("imagen") == null || String.valueOf(eventoPrevio.get("imagen")).isEmpty())
+                    && imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
+                eventoPrevio.put("imagen", imagen);
+            }
+            if ((eventoPrevio.get("municipio") == null || "Región de Murcia".equals(eventoPrevio.get("municipio")))
+                    && municipio != null && !"Región de Murcia".equals(municipio)) {
+                eventoPrevio.put("municipio", municipio);
+                eventoPrevio.put("ciudad", municipio);
+                eventoPrevio.put("lugar", municipio);
+            }
+            return;
+        }
 
         String fechaFormateada = fechaDetectada != null
                 ? fechaDetectada.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
@@ -699,6 +716,7 @@ public class Main {
             c.put("imagen", imagen);
         }
         c.put("actualizado_el", new Date().toString());
+        nombresVistos.put(claveEvento, c);
         mapaUnico.put(href, c);
     }
 
