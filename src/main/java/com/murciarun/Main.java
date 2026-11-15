@@ -429,6 +429,9 @@ public class Main {
             int anioCalendario = detectarAnioCalendario(url + " " + doc.text(), hoy.getYear());
             Pattern patron = Pattern.compile("(?i)\\b(\\d{1,2})\\s+de\\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\\s*[·•\\-:]\\s*([^.;]{4,100})");
             // Mantener cada bloque por separado para asociar el enlace y el cartel correctos.
+            // Un mismo cartel encontrado en un contenedor compartido solo puede asignarse
+            // a una prueba; las siguientes quedan sin imagen y muestran el icono de modalidad.
+            HashSet<String> cartelesFMRMAsignados = new HashSet<>();
             LinkedHashMap<String, Element> fragmentos = new LinkedHashMap<>();
             for (Element item : doc.select("article p, .item-page p, .entry-content p, li, tr")) {
                 String linea = item.text().trim();
@@ -464,8 +467,11 @@ public class Main {
                         if (destino.isEmpty() || destino.equals(url)) {
                             destino = url + "#evento-" + nombreNormalizado.replace(" ", "-");
                         }
+                        // Extraer únicamente imágenes contenidas en este fragmento.
+                        // Nunca reutilizar una imagen ya asociada a otra prueba FMRM.
                         String imagen = extraerImagenEvento(bloque);
                         if (imagen == null && enlaceEvento != null) imagen = obtenerImagenDetalle(destino);
+                        if (imagen != null && !cartelesFMRMAsignados.add(imagen)) imagen = null;
 
                         String municipio = detectarMunicipioFicha(bloque);
                         if (municipio.equals("Región de Murcia") && !destino.equals(url)) {
