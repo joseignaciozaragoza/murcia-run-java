@@ -1,87 +1,85 @@
-MURCIARUN - PROYECTO
+MURCIARUN — PROYECTO
 ====================
 
-Web Firebase: https://murcia-run.web.app/
+Web pública: https://murcia-run.web.app/
 Repositorio: https://github.com/joseignaciozaragoza/murcia-run-java
 Proyecto Firebase: murcia-run
 
 ESTRUCTURA
 ----------
-public/index.html                    Página web pública MurciaRun.
-src/main/java/com/murciarun/Main.java Recolector y sincronización Firestore.
-.github/workflows/scraper.yml        Actualización diaria y tras cambios del scraper.
-.github/workflows/deploy-hosting.yml Publicación automática Firebase Hosting.
-.github/workflows/verify.yml         Compilación Maven en Pull Requests.
-firebase.json                        Configuración Firebase Hosting.
-.firebaserc                          Proyecto Firebase seleccionado.
-pom.xml                              Dependencias y compilación Maven.
+public/index.html                    Aplicación web responsive MurciaRun.
+public/manifest.webmanifest           Instalación PWA.
+public/sw.js                          Caché offline y actualización PWA.
+public/assets/murciarun-icon.svg      Icono de MurciaRun.
+src/main/java/com/murciarun/Main.java Recolector y sincronización de Firestore.
+.github/workflows/scraper.yml         Actualización automática diaria.
+.github/workflows/deploy-hosting.yml  Publicación automática Firebase Hosting.
+.github/workflows/verify.yml          Compilación y validación del código.
 
-FUENTES DEPORTIVAS OFICIALES Y FEDERATIVAS
-------------------------------------------
-- FAMU: Federación de Atletismo de la Región de Murcia.
-  https://www.famu.es/ y https://www.famu.es/calendario-y-resultados/
-- FTRM: Federación de Triatlón de la Región de Murcia.
-  https://trimurcia.es/calendario-2027
-- FMRM: Federación de Montañismo de la Región de Murcia.
-  https://www.fmrm.net/competiciones/competiciones-oficiales-de-carreras-por-montana
-- FNRM: Federación de Natación de la Región de Murcia (aguas abiertas).
-  https://fnrm.es/aguas-abiertas-competiciones/
-- FCRM: Federación de Ciclismo de la Región de Murcia.
-  https://www.murciaciclismo.com/
-- Plataformas complementarias: Alcanza Tu Meta, Asuspuestos y RockTheSport.
-
-Las webs federativas pueden modificar fechas, cancelar pruebas o publicar calendarios nuevos.
-MurciaRun muestra la fecha disponible en la fuente y enlaza a la ficha o calendario de origen.
-
-CARTELES E IMÁGENES
+FUENTES AUTORIZADAS
 -------------------
-Cuando la ficha de origen ofrece una imagen asociada al evento, el recolector intenta guardarla
-en el campo imagen de Firestore. La web la utiliza como cartel/imagen principal de la tarjeta.
-Cuando no hay imagen, muestra un icono ilustrativo según la modalidad.
+MurciaRun solo recopila pruebas publicadas en estas cuatro páginas:
+1. AsusPuestos: https://www.asuspuestos.es/
+2. Cruzando la Meta: https://www.cruzandolameta.es/
+3. Dorsal21: https://www.dorsal21.com/
+4. Alcanza tu Meta: https://www.alcanzatumeta.es/
+
+No se incorporan eventos de calendarios federativos, agregadores u otras webs.
+La ficha de evento puede enlazar a la plataforma de inscripción indicada por la fuente,
+pero el descubrimiento del evento debe proceder de una de las cuatro webs autorizadas.
+
+CRITERIOS DE INCLUSIÓN Y CALIDAD
+--------------------------------
+- Solo eventos con sede identificada dentro de la Región de Murcia.
+- Se excluyen las pruebas con localidad sin confirmar y las que solo mencionan Murcia
+  como provincia, sin acreditar que la sede está en la Región.
+- El recolector filtra pruebas pasadas y conserva la fecha publicada por la fuente.
+- La deduplicación se realiza durante la recopilación por URL y por nombre, fecha y sede.
+- La web vuelve a filtrar las fuentes autorizadas y elimina repeticiones visibles por
+  nombre, fecha y localidad.
+- Los carteles se obtienen de la ficha individual. Si una imagen se repite, solo se
+  muestra en una ficha; el resto utiliza el icono de la modalidad.
+- Carreras, Trail y Senderismo se pueden filtrar por separado; por defecto se muestran
+  todos los eventos y se utilizan el buscador y los desplegables.
+- Las modalidades disponibles incluyen acuatlón, ciclismo de carretera y MTB cuando
+  alguna de las cuatro fuentes las publique.
 
 ACTUALIZACIÓN AUTOMÁTICA
 ------------------------
-GitHub Actions ejecuta el recolector cada día a las 06:00 UTC y también después de cambios
-del scraper en main. La hora del cron está expresada en UTC y cambia respecto a España con
-el horario de verano/invierno.
+GitHub Actions ejecuta el recolector a las 06:00 de Europe/Madrid, tanto en horario
+de invierno como de verano. Para compensar el cambio CET/CEST, el workflow tiene dos
+horarios UTC (04:00 y 05:00) y una comprobación de hora local: solo continúa el trabajo
+que corresponde a las 06:00 en España.
 
-CONFIGURAR CREDENCIAL FIREBASE EN GITHUB
-----------------------------------------
-El secreto FIREBASE_SERVICE_ACCOUNT_BASE64 se utiliza tanto para Firestore como Hosting.
-La cuenta de servicio debe tener permisos adecuados para escribir en la colección Firestore
-carreras y publicar en Firebase Hosting (Firebase Hosting Admin o permisos equivalentes).
+El recolector guarda y actualiza los eventos en Firestore, colección 'carreras'.
+La web pública lee Firestore al abrirse, por lo que muestra los datos nuevos sin
+necesitar publicar una versión distinta del HTML cada mañana.
 
-Para generar Base64 desde PowerShell:
+Los cambios de archivos de public/ disparan el workflow de Firebase Hosting.
+También existe ejecución manual desde GitHub Actions mediante workflow_dispatch.
+
+CREDENCIALES FIREBASE
+---------------------
+El recolector y el despliegue usan el secreto de GitHub:
+FIREBASE_SERVICE_ACCOUNT_BASE64
+
+El secreto debe contener la cuenta de servicio en Base64 con permisos para escribir
+en la colección Firestore 'carreras' y publicar en Firebase Hosting. No se puede leer
+el contenido del secreto desde la aplicación ni se debe subir una clave privada al repo.
+
+Para generar Base64 en PowerShell:
   [Convert]::ToBase64String([IO.File]::ReadAllBytes("serviceAccountKey.json"))
 
 En GitHub:
   Settings > Secrets and variables > Actions > New repository secret
   Nombre: FIREBASE_SERVICE_ACCOUNT_BASE64
-  Valor: cadena Base64 generada arriba.
+  Valor: cadena Base64.
 
-Nunca subas serviceAccountKey.json al repositorio, ni lo pegues en chats o incidencias.
-Para desarrollo local puedes definir GOOGLE_APPLICATION_CREDENTIALS con la ruta al JSON.
-El archivo de credenciales está excluido por .gitignore.
+Nunca subas serviceAccountKey.json al repositorio ni lo compartas en incidencias o chats.
 
-PUBLICAR LA WEB
----------------
-Los cambios en public/, firebase.json o .firebaserc dentro de main disparan el workflow
-Publicar MurciaRun en Firebase Hosting. También se puede lanzar manualmente desde GitHub Actions.
-
-SINCRONIZACIÓN SEGURA
----------------------
-- Se rechazan títulos y enlaces de soporte, tickets, organizadores, privacidad y navegación.
-- Firestore no se vacía antes del rastreo.
-- Si no se detectan suficientes eventos válidos, la ejecución falla y conserva los datos.
-- Los documentos existentes se actualizan con sus IDs históricos.
-- Java y la página web aplican filtros para ocultar títulos basura.
-- La fecha del scraper utiliza Europe/Madrid.
-
-SEGURIDAD
----------
-La clave privada incluida en el RAR original debe revocarse en Google Cloud IAM y sustituirse
-por una credencial nueva. La configuración de Firebase que aparece en el HTML es la clave
-pública de cliente, no la credencial privada del servidor.
-
-Revisa las reglas de Firestore: permite la lectura pública solo de los datos que quieras
-enseñar y restringe las escrituras al servicio de sincronización.
+SEGURIDAD Y DATOS
+-----------------
+La página usa configuración pública de Firebase para leer los datos visibles; no es
+una credencial privada. Mantén las reglas de Firestore de forma que la colección
+carreras sea de lectura pública y las escrituras queden restringidas a la cuenta
+de servicio.
