@@ -1068,10 +1068,11 @@
 
     // Configura selectores con las disciplinas disponibles.
     function populateCategorySelects() {
-      const mainOptions = `<option value="carreras">🏁 Carreras</option><option value="trail">⛰️ Trail</option><option value="senderismo">🥾 Senderismo</option>`;
-      const options = Object.entries(CATEGORIES).filter(([key]) => key !== 'trail' && key !== 'senderismo').map(([key, info]) => `<option value="${key}">${info.icon} ${escapeHTML(info.label)}</option>`).join('');
-      $('#categoryFilter').insertAdjacentHTML('beforeend', `<optgroup label="Secciones principales">${mainOptions}</optgroup><optgroup label="Otras disciplinas">${options}</optgroup>`);
-      $('#eventCategory').innerHTML = `<option value="" disabled selected>Selecciona disciplina</option>${Object.entries(CATEGORIES).map(([key, info]) => `<option value="${key}">${info.icon} ${escapeHTML(info.label)}</option>`).join('')}`;
+      const options = Object.entries(CATEGORIES)
+        .map(([key, info]) => `<option value="${key}">${info.icon} ${escapeHTML(info.label)}</option>`)
+        .join('');
+      $('#categoryFilter').innerHTML = `<option value="all">Todas las disciplinas</option>${options}`;
+      $('#eventCategory').innerHTML = `<option value="" disabled selected>Selecciona disciplina</option>${options}`;
     }
 
     // Delegación de eventos: tarjetas generadas dinámicamente siguen siendo interactivas.
