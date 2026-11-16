@@ -1,8 +1,11 @@
 name: Actualización diaria MurciaRun
 
 on:
+  # GitHub cron usa UTC. Ejecutamos a las 04:00 y 05:00 UTC y comprobamos
+  # Europe/Madrid para que solo se ejecute a las 06:00 locales todo el año.
   schedule:
-    - cron: '0 6 * * *'
+    - cron: '0 4 * * *'
+    - cron: '0 5 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -19,7 +22,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  comprobar-hora-local:
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    outputs:
+      ejecutar: ${{ steps.hora.outputs.ejecutar }}
+    steps:
+      - name: Comprobar que son las 06:00 en España
+        id: hora
+        shell: bash
+        run: |
+          HORA_LOCAL="$(TZ=Europe/Madrid date +'%H')"
+          echo "Hora en Europe/Madrid: $HORA_LOCAL"
+          if [ "$HORA_LOCAL" = "06" ]; then
+            echo "ejecutar=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ejecutar=false" >> "$GITHUB_OUTPUT"
+          fi
+
   ejecutar-bot-java:
+    needs: comprobar-hora-local
+    if: ${{ always() && (github.event_name != 'schedule' || needs.comprobar-hora-local.outputs.ejecutar == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
