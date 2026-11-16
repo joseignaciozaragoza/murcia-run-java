@@ -111,6 +111,16 @@ public class Main {
                 }
             }
             System.out.println("CIUDADES_DETECTADAS -> " + resumenCiudades);
+            int eventosConCartel = 0;
+            for (Object obj : carreras) {
+                HashMap evento = (HashMap) obj;
+                Object imagen = evento.get("imagen");
+                if (imagen instanceof String
+                        && (((String) imagen).startsWith("https://") || ((String) imagen).startsWith("http://"))) {
+                    eventosConCartel++;
+                }
+            }
+            System.out.println("CARTELES_DETECTADOS -> " + eventosConCartel + "/" + carreras.size());
 
             // Protege Firestore ante bloqueos, cambios de web o resultados incompletos.
             if (carreras.size() < 5) {
@@ -228,27 +238,103 @@ public class Main {
 
     private static String obtenerImagenDetalle(String url, String tituloEsperado) {
         try {
-            Document doc = Jsoup.connect(url).userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
-                    .timeout(9000).get();
+            Document doc = Jsoup.connect(url)
+                    .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                    .timeout(12000).get();
+
             Element metaTitulo = doc.selectFirst("meta[property=og:title], meta[name=twitter:title]");
             String tituloFicha = metaTitulo != null ? metaTitulo.attr("content") : "";
             if (tituloFicha.trim().isEmpty()) {
                 Element h1 = doc.selectFirst("h1");
                 if (h1 != null) tituloFicha = h1.text();
             }
-            // El cartel solo se acepta si los metadatos identifican la misma prueba.
+
+            // Nunca tomar el cartel si la página no identifica el mismo evento.
             if (!coincideTituloEvento(tituloEsperado, tituloFicha)) return null;
-            Element og = doc.selectFirst("meta[property=og:image]");
-            if (og != null) {
-                String image = og.attr("content").trim();
-                String lower = image.toLowerCase(Locale.ROOT);
-                if ((image.startsWith("https://") || image.startsWith("http://"))
-                        && !lower.contains("logo") && !lower.contains("avatar")
-                        && !lower.contains("placeholder") && !lower.endsWith(".svg")) return image;
+
+            // 1) Metadatos sociales y metadatos de imagen: son la primera opción.
+            for (Element meta : doc.select(
+                    "meta[property=og:image], meta[property=og:image:secure_url], " +
+                    "meta[name=twitter:image], meta[name=twitter:image:src], " +
+                    "meta[itemprop=image], link[rel=image_src]")) {
+                String raw = meta.hasAttr("content") ? meta.attr("content") : meta.attr("href");
+                String image = resolverUrlImagen(doc.location(), raw);
+                String contexto = meta.attr("alt") + " " + meta.attr("title") + " " + raw;
+                if (esImagenCartelValida(image, contexto)) return image;
+            }
+
+            // 2) Fallback: imagen grande dentro del contenido de la ficha individual.
+            // Se excluyen cabeceras, logos, avatares, miniaturas y elementos decorativos.
+            LinkedHashSet<Element> imagenes = new LinkedHashSet<>();
+            imagenes.addAll(doc.select(
+                    "article img, main img, .entry-content img, .event-content img, " +
+                    ".event-detail img, .event-description img, .elementor-widget-theme-post-content img, " +
+                    "[itemprop=articleBody] img"));
+            for (Element img : imagenes) {
+                String raw = img.attr("data-src");
+                if (raw.isEmpty()) raw = img.attr("data-lazy-src");
+                if (raw.isEmpty()) raw = img.attr("data-original");
+                if (raw.isEmpty()) raw = img.attr("src");
+                if (raw.isEmpty() && !img.attr("srcset").isEmpty()) {
+                    raw = img.attr("srcset").split(",")[0].trim().split("\\s+")[0];
+                }
+                String image = resolverUrlImagen(doc.location(), raw);
+                String contexto = img.attr("alt") + " " + img.attr("title") + " "
+                        + img.className() + " " + img.parent().text();
+                if (!esImagenCartelValida(image, contexto)) continue;
+
+                int width = parsearDimensionImagen(img.attr("width"));
+                int height = parsearDimensionImagen(img.attr("height"));
+                String contextoNormalizado = normalizarTexto(contexto + " " + image);
+                boolean identificadaComoCartel = contextoNormalizado.contains("cartel")
+                        || contextoNormalizado.contains("poster")
+                        || contextoNormalizado.contains("imagen del evento")
+                        || contextoNormalizado.contains("prueba");
+                if ((width > 0 && width < 160) || (height > 0 && height < 160)) continue;
+                if (!identificadaComoCartel && ((width > 0 && width < 240) || (height > 0 && height < 220))) continue;
+                return image;
             }
             return null;
-        } catch (Exception e) { return null; }
+        } catch (Exception e) {
+            return null;
+        }
     }
+
+    private static String resolverUrlImagen(String base, String candidata) {
+        if (candidata == null) return null;
+        String valor = candidata.trim().replace("&amp;", "&");
+        if (valor.isEmpty() || valor.startsWith("data:") || valor.startsWith("blob:")) return null;
+        try {
+            if (valor.startsWith("//")) valor = "https:" + valor;
+            else if (!valor.startsWith("http://") && !valor.startsWith("https://")) {
+                valor = java.net.URI.create(base).resolve(valor).toString();
+            }
+            if (!valor.startsWith("http://") && !valor.startsWith("https://")) return null;
+            return valor;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static boolean esImagenCartelValida(String image, String contexto) {
+        if (image == null || (!image.startsWith("https://") && !image.startsWith("http://"))) return false;
+        String normalizado = normalizarTexto(image + " " + (contexto == null ? "" : contexto));
+        String ruta = image.toLowerCase(Locale.ROOT).split("\\?")[0];
+        if (ruta.endsWith(".svg") || ruta.endsWith(".ico")) return false;
+        if (normalizado.contains("logo") || normalizado.contains("avatar")
+                || normalizado.contains("favicon") || normalizado.contains("placeholder")
+                || normalizado.contains("sprite") || normalizado.contains("icono")) return false;
+        return true;
+    }
+
+    private static int parsearDimensionImagen(String valor) {
+        if (valor == null) return 0;
+        Matcher matcher = Pattern.compile("\\\\d{2,5}").matcher(valor);
+        if (!matcher.find()) return 0;
+        try { return Integer.parseInt(matcher.group()); }
+        catch (Exception e) { return 0; }
+    }
+
 
     private static boolean coincideTituloEvento(String esperado, String publicado) {
         String e = normalizarTexto(esperado);
@@ -631,7 +717,12 @@ public class Main {
                 anterior.put("ciudad", municipio);
                 anterior.put("lugar", municipio);
             }
-            // La misma URL identifica la misma ficha; solo completar su cartel si la ficha lo aporta.
+            // La misma URL identifica la misma ficha; completar el cartel si otra lectura lo aporta.
+            Object imagenAnterior = anterior.get("imagen");
+            if ((imagenAnterior == null || String.valueOf(imagenAnterior).trim().isEmpty())
+                    && imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
+                anterior.put("imagen", imagen);
+            }
             if (fechaDetectada != null) {
                 anterior.put("fecha", fechaDetectada.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
                 anterior.put("orden", fechaDetectada.toEpochDay());
@@ -647,13 +738,17 @@ public class Main {
         String claveEvento = claveNombre + "|" + claveFecha + "|" + claveMunicipio;
         HashMap eventoPrevio = (HashMap) nombresVistos.get(claveEvento);
         if (eventoPrevio != null) {
-            // No mezclar carteles de fuentes distintas por coincidencia de nombre/fecha/sede.
-            // Se conserva el cartel verificado de la primera ficha encontrada.
+            // Coincidencia exacta de nombre, fecha y sede: completar solo los datos que falten.
             if ((eventoPrevio.get("municipio") == null || "Región de Murcia".equals(eventoPrevio.get("municipio")))
                     && municipio != null && !"Región de Murcia".equals(municipio)) {
                 eventoPrevio.put("municipio", municipio);
                 eventoPrevio.put("ciudad", municipio);
                 eventoPrevio.put("lugar", municipio);
+            }
+            Object imagenAnterior = eventoPrevio.get("imagen");
+            if ((imagenAnterior == null || String.valueOf(imagenAnterior).trim().isEmpty())
+                    && imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
+                eventoPrevio.put("imagen", imagen);
             }
             return;
         }
