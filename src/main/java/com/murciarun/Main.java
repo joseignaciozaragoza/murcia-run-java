@@ -242,62 +242,101 @@ public class Main {
                     .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
                     .timeout(12000).get();
 
-            Element metaTitulo = doc.selectFirst("meta[property=og:title], meta[name=twitter:title]");
-            String tituloFicha = metaTitulo != null ? metaTitulo.attr("content") : "";
-            if (tituloFicha.trim().isEmpty()) {
-                Element h1 = doc.selectFirst("h1");
-                if (h1 != null) tituloFicha = h1.text();
+            // Primero se intenta obtener el cartel de la ficha de la prueba.
+            String imagen = extraerImagenDePagina(doc, tituloEsperado);
+            if (imagen != null) return imagen;
+
+            // Si la ficha no tiene cartel, se siguen únicamente enlaces de inscripción
+            // visibles y claramente identificados. La imagen solo se acepta si la
+            // página de inscripción identifica el mismo evento.
+            LinkedHashSet<String> enlacesInscripcion = new LinkedHashSet<>();
+            for (Element a : doc.select("a[href]")) {
+                String texto = normalizarTexto(a.text() + " " + a.attr("aria-label") + " " + a.attr("title"));
+                String href = a.absUrl("href");
+                String hrefNormalizado = normalizarTexto(href);
+                boolean esInscripcion = texto.contains("inscripcion") || texto.contains("inscribete")
+                        || texto.contains("inscribirme") || texto.contains("apuntate")
+                        || texto.contains("registro") || hrefNormalizado.contains("inscripcion")
+                        || hrefNormalizado.contains("inscrib") || hrefNormalizado.contains("registration");
+                if (!esInscripcion || href.isEmpty() || href.equals(url)) continue;
+                if (!href.startsWith("http://") && !href.startsWith("https://")) continue;
+                enlacesInscripcion.add(href);
+                if (enlacesInscripcion.size() >= 4) break;
             }
 
-            // Nunca tomar el cartel si la página no identifica el mismo evento.
-            if (!coincideTituloEvento(tituloEsperado, tituloFicha)) return null;
-
-            // 1) Metadatos sociales y metadatos de imagen: son la primera opción.
-            for (Element meta : doc.select(
-                    "meta[property=og:image], meta[property=og:image:secure_url], " +
-                    "meta[name=twitter:image], meta[name=twitter:image:src], " +
-                    "meta[itemprop=image], link[rel=image_src]")) {
-                String raw = meta.hasAttr("content") ? meta.attr("content") : meta.attr("href");
-                String image = resolverUrlImagen(doc.location(), raw);
-                String contexto = meta.attr("alt") + " " + meta.attr("title") + " " + raw;
-                if (esImagenCartelValida(image, contexto)) return image;
-            }
-
-            // 2) Fallback: imagen grande dentro del contenido de la ficha individual.
-            // Se excluyen cabeceras, logos, avatares, miniaturas y elementos decorativos.
-            LinkedHashSet<Element> imagenes = new LinkedHashSet<>();
-            imagenes.addAll(doc.select(
-                    "article img, main img, .entry-content img, .event-content img, " +
-                    ".event-detail img, .event-description img, .elementor-widget-theme-post-content img, " +
-                    "[itemprop=articleBody] img"));
-            for (Element img : imagenes) {
-                String raw = img.attr("data-src");
-                if (raw.isEmpty()) raw = img.attr("data-lazy-src");
-                if (raw.isEmpty()) raw = img.attr("data-original");
-                if (raw.isEmpty()) raw = img.attr("src");
-                if (raw.isEmpty() && !img.attr("srcset").isEmpty()) {
-                    raw = img.attr("srcset").split(",")[0].trim().split("\\s+")[0];
+            for (String enlace : enlacesInscripcion) {
+                try {
+                    Document paginaInscripcion = Jsoup.connect(enlace)
+                            .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                            .timeout(10000).get();
+                    imagen = extraerImagenDePagina(paginaInscripcion, tituloEsperado);
+                    if (imagen != null) {
+                        System.out.println("CARTEL_INSCRIPCION -> " + tituloEsperado + " | " + enlace);
+                        return imagen;
+                    }
+                } catch (Exception ignorado) {
+                    // Una plataforma externa puede bloquear el rastreo; se prueban las demás.
                 }
-                String image = resolverUrlImagen(doc.location(), raw);
-                String contexto = img.attr("alt") + " " + img.attr("title") + " "
-                        + img.className() + " " + img.parent().text();
-                if (!esImagenCartelValida(image, contexto)) continue;
-
-                int width = parsearDimensionImagen(img.attr("width"));
-                int height = parsearDimensionImagen(img.attr("height"));
-                String contextoNormalizado = normalizarTexto(contexto + " " + image);
-                boolean identificadaComoCartel = contextoNormalizado.contains("cartel")
-                        || contextoNormalizado.contains("poster")
-                        || contextoNormalizado.contains("imagen del evento")
-                        || contextoNormalizado.contains("prueba");
-                if ((width > 0 && width < 160) || (height > 0 && height < 160)) continue;
-                if (!identificadaComoCartel && ((width > 0 && width < 240) || (height > 0 && height < 220))) continue;
-                return image;
             }
             return null;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static String extraerImagenDePagina(Document doc, String tituloEsperado) {
+        Element metaTitulo = doc.selectFirst("meta[property=og:title], meta[name=twitter:title]");
+        String tituloFicha = metaTitulo != null ? metaTitulo.attr("content") : "";
+        if (tituloFicha.trim().isEmpty()) {
+            Element h1 = doc.selectFirst("h1");
+            if (h1 != null) tituloFicha = h1.text();
+        }
+        if (tituloFicha.trim().isEmpty()) tituloFicha = doc.title();
+
+        // Evita asociar imágenes de una plataforma o de otra prueba.
+        if (!coincideTituloEvento(tituloEsperado, tituloFicha)) return null;
+
+        for (Element meta : doc.select(
+                "meta[property=og:image], meta[property=og:image:secure_url], " +
+                "meta[name=twitter:image], meta[name=twitter:image:src], " +
+                "meta[itemprop=image], link[rel=image_src]")) {
+            String raw = meta.hasAttr("content") ? meta.attr("content") : meta.attr("href");
+            String image = resolverUrlImagen(doc.location(), raw);
+            String contexto = meta.attr("alt") + " " + meta.attr("title") + " " + raw;
+            if (esImagenCartelValida(image, contexto)) return image;
+        }
+
+        LinkedHashSet<Element> imagenes = new LinkedHashSet<>();
+        imagenes.addAll(doc.select(
+                "article img, main img, .entry-content img, .event-content img, " +
+                ".event-detail img, .event-description img, .elementor-widget-theme-post-content img, " +
+                "[itemprop=articleBody] img, .event img, .race img, .poster img"));
+        for (Element img : imagenes) {
+            String raw = img.attr("data-src");
+            if (raw.isEmpty()) raw = img.attr("data-lazy-src");
+            if (raw.isEmpty()) raw = img.attr("data-original");
+            if (raw.isEmpty()) raw = img.attr("src");
+            if (raw.isEmpty() && !img.attr("srcset").isEmpty()) {
+                raw = img.attr("srcset").split(",")[0].trim().split("\\s+")[0];
+            }
+            String image = resolverUrlImagen(doc.location(), raw);
+            String contexto = img.attr("alt") + " " + img.attr("title") + " "
+                    + img.className() + " " + img.parent().text();
+            if (!esImagenCartelValida(image, contexto)) continue;
+
+            int width = parsearDimensionImagen(img.attr("width"));
+            int height = parsearDimensionImagen(img.attr("height"));
+            String contextoNormalizado = normalizarTexto(contexto + " " + image);
+            boolean identificadaComoCartel = contextoNormalizado.contains("cartel")
+                    || contextoNormalizado.contains("poster")
+                    || contextoNormalizado.contains("imagen del evento")
+                    || contextoNormalizado.contains("prueba")
+                    || contextoNormalizado.contains("evento");
+            if ((width > 0 && width < 160) || (height > 0 && height < 160)) continue;
+            if (!identificadaComoCartel && ((width > 0 && width < 240) || (height > 0 && height < 220))) continue;
+            return image;
+        }
+        return null;
     }
 
     private static String resolverUrlImagen(String base, String candidata) {
