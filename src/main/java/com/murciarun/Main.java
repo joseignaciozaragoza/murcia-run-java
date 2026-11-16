@@ -149,7 +149,11 @@ public class Main {
             int eliminados = 0;
             for (QueryDocumentSnapshot existente : db.collection("carreras").get().get().getDocuments()) {
                 Object nombreAntiguo = existente.get("nombre");
-                if (!(nombreAntiguo instanceof String) || !esTituloValido((String) nombreAntiguo)) {
+                Object fuenteAntigua = existente.get("fuente");
+                if (!(nombreAntiguo instanceof String)
+                        || !esTituloValido((String) nombreAntiguo)
+                        || !(fuenteAntigua instanceof String)
+                        || !esFuenteAutorizada((String) fuenteAntigua)) {
                     limpieza.delete(existente.getReference());
                     eliminados++;
                     if (eliminados % 400 == 0) { limpieza.commit().get(); limpieza = db.batch(); }
@@ -183,53 +187,25 @@ public class Main {
         LinkedHashMap mapaUnico = new LinkedHashMap();
         HashMap nombresVistos = new HashMap();
 
-        // 1. Alcanza Tu Meta
-        rastrearPortal(mapaUnico, nombresVistos, "https://www.alcanzatumeta.es/", "Alcanza Tu Meta", "Asfalto",
-                new String[]{"/evento/", "/carrera/", "/prueba/", "id="}, false);
+        // MurciaRun consulta exclusivamente las cuatro agendas acordadas.
+        // Alcanza Tu Meta: carreras, trail, senderismo y modalidades publicadas allí.
+        rastrearPortal(mapaUnico, nombresVistos, "https://www.alcanzatumeta.es/calendario.php?lang=ES", "Alcanza Tu Meta", "Asfalto",
+                new String[]{"/evento/", "/carrera/", "/prueba/", "id=", "acuatlon", "triatlon", "duatlon", "senderismo", "trail", "mtb", "btt", "ciclismo"}, true);
 
-        // 2. TriMurcia
-        rastrearPortal(mapaUnico, nombresVistos, "https://trimurcia.es/", "TriMurcia", "Triatlón",
-                new String[]{"/evento/", "/prueba/", "/competicion/", "triatlon", "duatlon", "acuatlon"}, false);
-        rastrearPortal(mapaUnico, nombresVistos, "https://trimurcia.es/calendario/", "TriMurcia", "Triatlón",
-                new String[]{"/evento/", "/prueba/", "/competicion/", "triatlon", "duatlon", "acuatlon"}, false);
-
-        // 3. Asuspuestos
+        // AsusPuestos: calendario general y páginas de modalidad.
         rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto",
-                new String[]{"/evento", "/carrera", "/inscripcion", "/prueba"}, false);
-        rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.com/eventos", "Asuspuestos", "Asfalto",
-                new String[]{"/evento", "/carrera", "/inscripcion", "/prueba"}, false);
+                new String[]{"/evento", "/carrera", "/inscripcion", "/prueba", "acuatlon", "triatlon", "duatlon", "senderismo", "trail", "mtb", "btt", "ciclismo"}, true);
 
-        // 4. Atletismo federado: FAMU publica un calendario de competiciones y enlaces de ficha/inscripción.
-        rastrearPortal(mapaUnico, nombresVistos, "https://www.famu.es/", "FAMU", "Asfalto",
-                new String[]{"alcanzatumeta.es/", "/competicion/", "/evento/"}, false);
-        rastrearPortal(mapaUnico, nombresVistos, "https://www.famu.es/calendario-y-resultados/", "FAMU", "Asfalto",
-                new String[]{"alcanzatumeta.es/", "/competicion/", "/evento/"}, false);
+        // Cruzando la Meta: página de próximas pruebas y sus fichas individuales.
+        rastrearPortal(mapaUnico, nombresVistos, "https://www.cruzandolameta.es/pruebas/", "Cruzando la Meta", "Asfalto",
+                new String[]{"/pruebas/"}, true);
 
-        // 5. Triatlón y duatlón regional: calendario oficial FTRM 2027.
-        rastrearCalendarioFTRM(mapaUnico, nombresVistos);
-
-        // 6. Natación en aguas abiertas: calendario oficial FNRM.
-        rastrearCalendarioFNRM(mapaUnico, nombresVistos);
-
-        // 6. Carreras por montaña: calendario oficial FMRM.
-        rastrearCalendarioFMRM(mapaUnico, nombresVistos);
-
-        // 7. Ciclismo regional: noticias y calendarios publicados por FCRM.
-        rastrearPortal(mapaUnico, nombresVistos, "https://www.murciaciclismo.com/", "FCRM", "Ciclismo",
-                new String[]{"memorial", "vuelta", "trofeo", "copa", "escalada", "challenge", "btt", "xco", "ciclocross"}, false);
-
-        // 8. Plataformas de inscripción multideporte.
-        rastrearRockTheSport(mapaUnico, nombresVistos);
-
-        // Se desactiva StreetWODZone: fuente retirada por datos y asociaciones incorrectas.
-
-        // 10. HYROX oficial en España (calendario del organizador).
-        rastrearPortal(mapaUnico, nombresVistos, "https://hyrox.es/eventos/", "HYROX España", "HYROX",
-                new String[]{"hyrox"}, true);
+        // Dorsal21: su calendario de próximas carreras; las fichas pueden enlazar a su plataforma de inscripción.
+        rastrearPortal(mapaUnico, nombresVistos, "https://www.dorsal21.com/", "Dorsal21", "Asfalto",
+                new String[]{"/evento/", "/carrera/", "/prueba/", "/inscripcion/", "mtb", "btt", "ciclismo", "acuatlon", "triatlon", "duatlon"}, true);
 
         return new ArrayList(mapaUnico.values());
     }
-
     private static String obtenerTituloDetalle(String url) {
         try {
             Document doc = Jsoup.connect(url).userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)").timeout(10000).get();
@@ -588,7 +564,9 @@ public class Main {
                 if (fuente.equals("HYROX España") &&
                         (!normalizarTexto(titulo).contains("hyrox") || fechaDetectada == null || municipio.equals("Región de Murcia"))) continue;
 
-                if (exigirMunicipioMurcia && municipio.equals("Región de Murcia") && !contextoBusqueda.toLowerCase().contains("murcia")) {
+                // Solo se guardan sedes identificadas como municipios/localidades murcianas.
+                // Una mención a "(Murcia)" como provincia no convierte una sede externa en local.
+                if (exigirMunicipioMurcia && municipio.equals("Región de Murcia")) {
                     continue;
                 }
 
@@ -852,6 +830,14 @@ public class Main {
         return "";
     }
 
+    private static boolean esFuenteAutorizada(String fuente) {
+        String normalizada = normalizarTexto(fuente);
+        return normalizada.equals("alcanza tu meta")
+                || normalizada.equals("asuspuestos")
+                || normalizada.equals("cruzando la meta")
+                || normalizada.equals("dorsal21");
+    }
+
     private static boolean esTituloValido(String titulo) {
         if (titulo == null) return false;
         String limpio = titulo.replaceAll("\\s+", " ").trim();
@@ -1018,6 +1004,29 @@ public class Main {
         alias.put("guadalupe", "Murcia");
         alias.put("torreguil", "Murcia");
         alias.put("el alamillo", "Mazarrón");
+        // Barrios y pedanías que aparecen como sede en los cuatro calendarios.
+        alias.put("gea y truyols", "Murcia");
+        alias.put("santa cruz", "Murcia");
+        alias.put("zeneta", "Murcia");
+        alias.put("espinardo", "Murcia");
+        alias.put("barqueros", "Murcia");
+        alias.put("puente tocinos", "Murcia");
+        alias.put("patino", "Murcia");
+        alias.put("sangonera la verde", "Murcia");
+        alias.put("torreaguera", "Murcia");
+        alias.put("torreaguera", "Murcia");
+        alias.put("canadas de san pedro", "Murcia");
+        alias.put("alquerias", "Murcia");
+        alias.put("beniajan", "Murcia");
+        alias.put("los garres", "Murcia");
+        alias.put("la arboleja", "Murcia");
+        alias.put("la nora", "Murcia");
+        alias.put("cabezo de torres", "Murcia");
+        alias.put("el raal", "Murcia");
+        alias.put("nonduermas", "Murcia");
+        alias.put("santiago de la ribera", "San Javier");
+        alias.put("pozo ale do", "San Javier");
+        alias.put("pozo aledo", "San Javier");
 
         List claves = new ArrayList(alias.keySet());
         claves.sort((a, b) -> ((String) b).length() - ((String) a).length());
@@ -1027,19 +1036,25 @@ public class Main {
             if (clave.equals("murcia")) continue;
             if (normalizado.contains(" " + clave + " ")) return (String) alias.get(clave);
         }
-        if (normalizado.contains(" murcia ") && !normalizado.contains(" region de murcia ")) return "Murcia";
+        // No asignar Murcia a municipios de Alicante/Almería que solo indiquen la provincia.
+        if (normalizado.equals("murcia") || normalizado.startsWith("murcia ")) return "Murcia";
         return "Región de Murcia";
     }
 
     private static String detectarModalidad(String titulo, String defecto) {
         String lower = normalizarTexto(titulo);
-        if (lower.contains("hyrox") || lower.contains("hyroxx")) return "HYROX";
-        if (lower.contains("crossfit") || lower.contains("crosstraining") || lower.contains("throwdown") || lower.contains("wod")) return "CrossFit";
-        if (lower.contains("hybrid") || lower.contains("hibrida") || lower.contains("hibrido") || lower.contains("fitness race")) return "Híbrida";
+        if (lower.contains("acuatl")) return "Acuatlón";
         if (lower.contains("triatl")) return "Triatlón";
         if (lower.contains("duatl")) return "Duatlón";
-        if (lower.contains("acuatl")) return "Acuatlón";
+        if (lower.contains("crossfit") || lower.contains("crosstraining") || lower.contains("throwdown") || lower.contains("wod")) return "CrossFit";
+        if (lower.contains("hyrox") || lower.contains("hyroxx")) return "HYROX";
+        if (lower.contains("mtb") || lower.contains("btt") || lower.contains("xcm") || lower.contains("xco")
+                || lower.contains("mountain bike") || lower.contains("bicicleta de montana")) return "MTB";
+        if (lower.contains("ciclismo") || lower.contains("ciclista") || lower.contains("carretera")
+                || lower.contains("cicloturista") || lower.contains("criterium") || lower.contains("vuelta ciclista")) return "Ciclismo de carretera";
+        if (lower.contains("campo a traves") || lower.contains("cross country")) return "Campo a través";
         if (lower.contains("trail") || lower.contains("montana") || lower.contains("cxm") || lower.contains("carrera por montana")) return "Trail";
+        if (lower.contains("senderismo") || lower.contains("ruta senderista") || lower.contains("caminata")) return "Senderismo";
         if (lower.contains("natacion") || lower.contains("travesia") || lower.contains("aguas abiertas")) return "Natación";
         if (lower.contains("atletismo") || lower.contains("pista")) return "Atletismo";
         return defecto;
