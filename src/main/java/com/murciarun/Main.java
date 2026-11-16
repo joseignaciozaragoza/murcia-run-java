@@ -329,7 +329,7 @@ public class Main {
 
     private static int parsearDimensionImagen(String valor) {
         if (valor == null) return 0;
-        Matcher matcher = Pattern.compile("\\\\d{2,5}").matcher(valor);
+        Matcher matcher = Pattern.compile("\\d{2,5}").matcher(valor);
         if (!matcher.find()) return 0;
         try { return Integer.parseInt(matcher.group()); }
         catch (Exception e) { return 0; }
