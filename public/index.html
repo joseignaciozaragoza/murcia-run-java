@@ -623,13 +623,21 @@
       .stat-card { padding: 9px 7px; }
       .stat-label { font-size: 6px; }
     }
+    /* La próxima cita queda fuera de la ilustración para no tapar la identidad visual. */
+    .next-event-row { display:flex; justify-content:flex-end; margin:16px 0 4px; position:relative; z-index:1; }
+    .next-event-row .hero-feature { position:relative; z-index:1; align-self:auto; justify-self:auto; width:min(100%, 370px); margin:0; }
+    .next-event-row .feature-card { background:#fff; border:1px solid #e5ebe2; box-shadow:0 8px 24px rgba(34,55,40,.07); }
+    .next-event-row .feature-top { color:#758276; }
+    .next-event-row .feature-tag { background:#edf3e7; color:#4d6b4e; }
+    .next-event-row .feature-event-title { color:#26352b; }
+    .next-event-row .feature-meta { color:#78877d; }
+    .next-event-row .feature-link { color:#42694b; }
+    .event-poster-image { object-fit:contain; object-position:center; }
+    @media (max-width:700px) {
+      .next-event-row { justify-content:stretch; margin:13px 0 2px; }
+      .next-event-row .hero-feature { width:100%; margin:0; }
+    }
 
-  
-    .activity-tabs{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 16px}
-    .activity-tab{border:1px solid #dce4d9;background:#fff;color:#435448;border-radius:999px;padding:10px 17px;font:inherit;font-weight:600;font-size:13px;cursor:pointer;transition:.18s ease}
-    .activity-tab:hover{border-color:#7d967e;background:#f5f8f2}
-    .activity-tab.active{background:#244b3b;color:#fff;border-color:#244b3b}
-    .activity-tab:focus-visible{outline:3px solid #d69a65;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -684,9 +692,11 @@
               <path d="M23 304c72-31 120-29 178-7 77 29 136 26 202-5 45-21 78-23 116-10" stroke="#E7A16F" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 12"/>
               <path d="M360 242c24-13 42-13 64-3 24 11 46 12 68 2" stroke="#8EA58C" stroke-width="2" opacity=".7"/>
             </svg>
-            <div class="hero-feature" id="homeFeature" aria-live="polite"></div>
             <span class="hero-visual-label">MURCIA · DEPORTE · COMUNIDAD</span>
           </div>
+        </div>
+        <div class="next-event-row">
+          <div class="hero-feature" id="homeFeature" aria-live="polite"></div>
         </div>
 
         <div class="stats-grid" aria-label="Estadísticas del calendario">
@@ -708,13 +718,7 @@
           <div><p class="section-kicker">Encuentra tu siguiente desafío</p><h1 class="page-title" id="eventsTitle">Todos los eventos</h1><p>Busca por nombre, localidad o disciplina y descubre competiciones por toda la Región de Murcia.</p></div>
           <span class="demo-label"><span>●</span> Datos revisados · 16/11/2026</span>
         </div>
-        <nav class="activity-tabs" aria-label="Secciones principales">
-          <button class="activity-tab active" type="button" data-activity-filter="all" aria-pressed="true">Todas</button>
-          <button class="activity-tab" type="button" data-activity-filter="carreras" aria-pressed="false">Carreras</button>
-          <button class="activity-tab" type="button" data-activity-filter="trail" aria-pressed="false">Trail</button>
-          <button class="activity-tab" type="button" data-activity-filter="senderismo" aria-pressed="false">Senderismo</button>
-        </nav>
-        <div class="filters-panel" role="search">
+<div class="filters-panel" role="search">
           <div class="field-wrap search-field"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input class="field-control with-icon" type="search" id="searchInput" placeholder="Buscar evento o localidad…" aria-label="Buscar evento o localidad"></div>
           <select class="field-control" id="categoryFilter" aria-label="Filtrar por disciplina"><option value="all">Todas las disciplinas</option></select>
           <select class="field-control" id="sortFilter" aria-label="Ordenar eventos"><option value="date">Fecha: más próxima</option><option value="date-desc">Fecha: más lejana</option><option value="name">Nombre: A–Z</option></select>
@@ -890,11 +894,15 @@
         triathlon: ['#e5edf0', '#d2e2e6', '#365b68'],
         duathlon: ['#f2eae0', '#e8d8c5', '#76563c'],
         hyrox: ['#eee9ed', '#dfd3e1', '#694d69'],
-        crossfit: ['#f2e8e5', '#ead4ce', '#784e45']
+        crossfit: ['#f2e8e5', '#ead4ce', '#784e45'],
+        senderismo: ['#edf0e6', '#dbe5d2', '#476446'],
+        aquathlon: ['#e5f1f8', '#cce4ef', '#315b73'],
+        road_cycling: ['#f5eee3', '#e8dcc7', '#76583d'],
+        mtb: ['#e9f1e5', '#d3e1cd', '#476344']
       }[event.category] || ['#edf0e9', '#dce4d8', '#405b46'];
       const style = `--poster-bg:${posterPalette[0]};--poster-bg-deep:${posterPalette[1]};--poster-ink:${posterPalette[2]}`;
       return `<div class="event-poster ${posterUrl ? 'has-poster' : ''}" style="${style}" role="img" aria-label="${posterUrl ? `Cartel de ${escapeHTML(event.name)}` : `Cartel no disponible para ${escapeHTML(event.name)}; icono de ${escapeHTML(info.label)}`}" >
-        ${posterUrl ? `<img class="event-poster-image" src="${escapeHTML(posterUrl)}" alt="Cartel de ${escapeHTML(event.name)}" loading="lazy" onerror="this.hidden=true;this.parentElement.classList.remove('has-poster')">` : ''}
+        ${posterUrl ? `<img class="event-poster-image" src="${escapeHTML(posterUrl)}" alt="Cartel de ${escapeHTML(event.name)}" loading="lazy" decoding="async" onerror="this.remove();this.parentElement.classList.remove('has-poster')">` : ''}
         <div class="poster-fallback">
           <span class="poster-watermark" aria-hidden="true">${info.icon}</span>
           <div class="poster-center"><span class="poster-wordmark">MURCIARUN</span><span class="poster-symbol" aria-hidden="true">${info.icon}</span><span class="poster-caption">Cartel no facilitado</span></div>
@@ -1091,12 +1099,11 @@
     // Filtros del listado.
     $('#searchInput').addEventListener('input', event => { state.search = event.target.value; renderEvents(); });
     $('#categoryFilter').addEventListener('change', event => { state.category = event.target.value; renderEvents(); });
-    $$('.activity-tab').forEach(button => button.addEventListener('click', () => { state.category = button.dataset.activityFilter; $('#categoryFilter').value = state.category; $$('.activity-tab').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-pressed', String(active)); }); renderEvents(); }));
-    $('#categoryFilter').addEventListener('change', event => { $$('.activity-tab').forEach(tab => { const active = tab.dataset.activityFilter === state.category; tab.classList.toggle('active', active); tab.setAttribute('aria-pressed', String(active)); }); });
+
     $('#sortFilter').addEventListener('change', event => { state.sort = event.target.value; renderEvents(); });
     $('#clearFilters').addEventListener('click', () => {
       state.search = ''; state.category = 'all'; state.sort = 'date';
-      $('#searchInput').value = ''; $('#categoryFilter').value = 'all'; $('#sortFilter').value = 'date'; $$('.activity-tab').forEach(tab => { const active = tab.dataset.activityFilter === 'all'; tab.classList.toggle('active', active); tab.setAttribute('aria-pressed', String(active)); });
+      $('#searchInput').value = ''; $('#categoryFilter').value = 'all'; $('#sortFilter').value = 'date';
       renderEvents();
     });
 
@@ -1182,7 +1189,7 @@
       return {
         id: String(document.id), name, date, city, category,
         description: String(data.descripcion || (label + ' en ' + city + '. Consulta la ficha de origen para confirmar horarios, recorridos y detalles.')),
-        url, sourceName, poster: safeHttpUrl(data.imagen || ''),
+        url, sourceName, poster: safeHttpUrl(data.imagen || data.cartel || data.poster || data.image || data.cartelUrl || ''),
         time: String(data.hora || data.horario || ''),
         activities: combined.includes('senderismo') ? ['senderismo'] : [],
         updatedAt: String(data.actualizado_el || '')
