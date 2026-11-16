@@ -875,7 +875,7 @@ public class Main {
             String municipio = detectarMunicipio(candidate);
             if (!municipio.equals("Región de Murcia")) return municipio;
         }
-        Matcher label = Pattern.compile("(?i)(?:lugar|localidad|municipio|sede|ubicaci[oó]n)\\s*[:\\-]\\s*([^|•;]{3,100})").matcher(ficha.text());
+        Matcher label = Pattern.compile("(?i)(?:d[oó]nde|lugar|localidad|municipio|sede|ubicaci[oó]n)\\s*[:\\-]?\\s+([^|•;]{3,100})").matcher(ficha.text());
         while (label.find()) {
             String municipio = detectarMunicipio(label.group(1));
             if (!municipio.equals("Región de Murcia")) return municipio;
@@ -908,7 +908,7 @@ public class Main {
                 String municipio = detectarMunicipio(jsonLd.group(1));
                 if (!municipio.equals("Región de Murcia")) return municipio;
             }
-            Matcher label = Pattern.compile("(?i)(?:lugar|localidad|municipio|sede|ubicaci[oó]n|ciudad|venue|location)\\s*[:\\-]?\\s*([^<\\n|•;]{2,120})").matcher(html);
+            Matcher label = Pattern.compile("(?i)(?:d[oó]nde|lugar|localidad|municipio|sede|ubicaci[oó]n|ciudad|venue|location)\\s*[:\\-]?\\s*([^<\\n|•;]{2,120})").matcher(html);
             while (label.find()) {
                 String municipio = detectarMunicipio(label.group(1).replaceAll("<[^>]+>", " "));
                 if (!municipio.equals("Región de Murcia")) return municipio;
@@ -920,7 +920,7 @@ public class Main {
             limpio.select("header, nav, footer, aside, script, style, noscript, .site-header, .site-footer, .elementor-location-header, .elementor-location-footer, .menu, .cookie, .cookies").remove();
             Element principal = limpio.selectFirst("main, #main, #content, .site-main, .entry-content, .event-detail, .event-content, article");
             String textoPrincipal = principal != null ? principal.text() : (limpio.body() != null ? limpio.body().text() : "");
-            Matcher etiquetaVisible = Pattern.compile("(?i)(?:localidad|municipio|localizaci[oó]n|ubicaci[oó]n|sede|ciudad|lugar(?: de salida| de la prueba| del evento)?|venue|location)\\s*[:\\-]?\\s*([^|•;]{2,140})").matcher(textoPrincipal);
+            Matcher etiquetaVisible = Pattern.compile("(?i)(?:d[oó]nde|localidad|municipio|localizaci[oó]n|ubicaci[oó]n|sede|ciudad|lugar(?: de salida| de la prueba| del evento)?|venue|location)\\s*[:\\-]?\\s*([^|•;]{2,140})").matcher(textoPrincipal);
             while (etiquetaVisible.find()) {
                 String municipio = detectarMunicipio(etiquetaVisible.group(1));
                 if (!municipio.equals("Región de Murcia")) return municipio;
