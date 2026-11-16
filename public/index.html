@@ -1,83 +1,1244 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#09111f"><meta name="description" content="Calendario de carreras y competiciones deportivas de Murcia.">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml">
-<title>MurciaRun · Agenda deportiva</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:dark;--bg:#09111f;--panel:#101c2d;--line:rgba(173,195,220,.14);--muted:#9aabc0;--text:#f4f7fb;--accent:#ff641f;--teal:#ff9a62}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--text);font-family:"DM Sans",sans-serif;background:radial-gradient(850px 480px at 85% -10%,rgba(45,113,140,.25),transparent 65%),var(--bg)}
-button,input,select{font:inherit}button{cursor:pointer}a{color:inherit}.shell{width:min(1180px,calc(100% - 36px));margin:auto}
-header{position:sticky;top:0;z-index:20;background:rgba(8,16,29,.88);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
-.nav{height:70px;display:flex;justify-content:space-between;align-items:center}.brand{display:flex;align-items:center;gap:11px;text-decoration:none}.logo{width:44px;height:44px;border-radius:14px;background:#07162b;border:1px solid rgba(255,255,255,.12);display:grid;place-items:center;overflow:hidden;box-shadow:0 5px 16px rgba(0,0,0,.24)}.logo svg{width:100%;height:100%;display:block}.brand b{font:800 19px Manrope;letter-spacing:-.5px}.brand b span{color:var(--accent)}.brand small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
-.status{font-size:11px;color:#c9f6ae;border:1px solid rgba(167,243,107,.2);background:rgba(167,243,107,.08);border-radius:99px;padding:8px 11px}
-.hero{padding:42px 0 22px}.hero-grid{display:grid;grid-template-columns:1.3fr .7fr;gap:24px;align-items:center}.eyebrow{color:var(--teal);font-size:10px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase}
-h1{font:800 clamp(36px,5vw,62px)/1.04 Manrope;margin:13px 0;letter-spacing:-2.7px}h1 em{color:var(--accent);font-style:normal}.lead{color:#aab9ca;line-height:1.65;max-width:650px;font-size:14px}
-.hero-panel{border:1px solid var(--line);border-radius:24px;padding:22px;background:linear-gradient(145deg,#1b3d49,#101c2d);min-height:175px}.hero-panel strong{font:800 27px Manrope;color:var(--accent)}.hero-panel p{color:#adbfce;font-size:12px;line-height:1.55}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 26px}.stat{padding:14px 17px;border:1px solid var(--line);background:rgba(17,31,49,.7);border-radius:16px}.stat b{display:block;font:800 24px Manrope}.stat span{display:block;color:var(--muted);font-size:10px;margin-top:4px}
-.section-head{display:flex;justify-content:space-between;align-items:end;gap:14px;margin:28px 0 14px}.kicker{font-size:10px;color:var(--teal);font-weight:800;letter-spacing:1.4px;text-transform:uppercase}h2{font:800 27px Manrope;letter-spacing:-1px;margin:5px 0 0}.note{font-size:11px;color:var(--muted)}
-.page-tabs{display:flex;gap:7px;overflow:auto;padding:4px 0 13px;scrollbar-width:thin}.page-tab{flex:0 0 auto;border:1px solid var(--line);background:#101d30;color:#aebfd0;border-radius:12px;padding:10px 14px;font-size:11px;font-weight:800}.page-tab.active{background:var(--accent);border-color:var(--accent);color:#142115}
-.filters{background:rgba(15,28,45,.86);border:1px solid var(--line);border-radius:19px;padding:15px}.filter-grid{display:grid;grid-template-columns:1.4fr .7fr .7fr;gap:10px}.filter-label{display:block;color:#8295ac;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin:0 0 6px 3px}.field{width:100%;min-height:44px;background:#0a1525;border:1px solid rgba(183,202,225,.16);border-radius:11px;color:#eaf1f8;padding:11px 12px;outline:none}.field:focus{border-color:var(--accent)}
-.mode-row{display:flex;align-items:center;gap:10px;margin-top:12px}.mode-row .filter-label{margin:0;white-space:nowrap}.mode-select{max-width:320px;min-height:40px;padding:8px 12px;background:#0a1525;border:1px solid rgba(183,202,225,.16);border-radius:11px;color:#eaf1f8;font:700 11px "DM Sans",sans-serif;outline:none}.mode-select:focus{border-color:var(--accent)}
-.filter-foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:11px;margin-top:12px;color:var(--muted);font-size:10px}.reset{background:none;border:0;color:var(--teal);font-weight:800}
-.events-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:17px 0 25px}.event-card{overflow:hidden;border:1px solid var(--line);border-radius:19px;background:linear-gradient(160deg,#132238,#0d192a);transition:.2s}.event-card:hover{transform:translateY(-3px);border-color:rgba(167,243,107,.35)}
-.poster{height:180px;position:relative;background:radial-gradient(circle at 75% 20%,rgba(167,243,107,.22),transparent 35%),linear-gradient(135deg,#1e4951,#15293c);overflow:hidden}.poster img{width:100%;height:100%;object-fit:contain;display:block;box-sizing:border-box;padding:4px;background:#101b2b}.poster:has(img[src]) .fallback{display:none}.fallback{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:6px}.fallback b{font-size:52px}.fallback span{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#c6d8d7;font-weight:800}
-.poster-shade{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:flex-start;padding:11px;background:linear-gradient(180deg,rgba(0,0,0,.42),transparent 55%);pointer-events:none}.tag{font-size:9px;font-weight:800;border-radius:99px;padding:6px 9px;background:rgba(5,14,24,.7);border:1px solid rgba(255,255,255,.2)}.date{position:absolute;right:11px;bottom:11px;background:rgba(5,14,24,.82);border:1px solid rgba(255,255,255,.2);border-radius:11px;padding:7px 10px;text-align:center}.date b{display:block;color:var(--accent);font:800 20px Manrope}.date small{font-size:8px;text-transform:uppercase}
-.card-body{padding:15px}.location{font-size:10px;color:#94a8bd}.card-title{font:800 15px/1.3 Manrope;margin:8px 0 12px;min-height:39px}.meta{border-top:1px solid var(--line);padding-top:10px;color:#9fb0c4;font-size:10px}.card-actions{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.card-actions span{font-size:10px;color:#b4c6d5}.card-link{background:rgba(167,243,107,.11);border:1px solid rgba(167,243,107,.25);color:#d7ffbf;text-decoration:none;border-radius:9px;padding:8px 10px;font-size:10px;font-weight:800}
-.empty{grid-column:1/-1;text-align:center;padding:55px 18px;border:1px dashed var(--line);border-radius:18px;color:var(--muted)}.empty b{display:block;color:white;font:800 18px Manrope;margin:10px}
-.pagination{display:flex;justify-content:center;gap:7px;margin:0 0 42px;flex-wrap:wrap}.page-btn{min-width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#102036;color:#c7d5e4;font-weight:800}.page-btn.active{background:var(--accent);color:#142115;border-color:var(--accent)}.page-btn:disabled{opacity:.3}
-.sources{border-top:1px solid var(--line);padding:25px 0 30px}.source-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.source-chip{font-size:10px;text-decoration:none;color:#b7c6d5;border:1px solid var(--line);border-radius:99px;padding:8px 11px}
-footer{border-top:1px solid var(--line);padding:20px 0 28px;color:#71839a;font-size:10px;line-height:1.6}.footer-row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.mobile-dock{display:none}
-@media(max-width:900px){.events-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-grid{grid-template-columns:1fr .7fr}}
-@media(max-width:640px){.shell{width:calc(100% - 26px)}.nav{height:62px}.brand b{font-size:17px}.hero{padding:30px 0 12px}.hero-grid{grid-template-columns:1fr}.hero-panel{min-height:0}.hero-panel p{margin-bottom:0}h1{letter-spacing:-1.8px}.lead{font-size:13px}.stats{gap:7px;margin:12px 0 22px}.stat{padding:11px 9px}.stat b{font-size:20px}.stat span{font-size:9px}.section-head{align-items:flex-start;flex-direction:column}.filter-grid{grid-template-columns:1fr}.filters{padding:12px}.events-grid{grid-template-columns:1fr;gap:12px}.poster{height:195px}.card-title{min-height:0}.page-tabs{margin-right:-3px}.mobile-dock{position:fixed;z-index:50;left:9px;right:9px;bottom:calc(9px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;gap:3px;padding:7px;background:rgba(8,16,29,.95);border:1px solid rgba(255,255,255,.15);border-radius:17px;backdrop-filter:blur(18px);box-shadow:0 12px 35px #0008}.mobile-dock button{flex:1;border:0;background:none;color:#9aabc0;font-size:9px;font-weight:800;padding:5px 1px;border-radius:10px}.mobile-dock button.active{background:rgba(167,243,107,.14);color:var(--accent)}footer{padding-bottom:92px}}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102d2b">
+  <meta name="description" content="MurciaRun reúne competiciones y pruebas de senderismo, running, trail, triatlón, duatlón, Hyrox y CrossFit en la Región de Murcia.">
+  <title>MurciaRun · Calendario deportivo</title>
+  <link rel="icon" type="image/svg+xml" href="assets/murciarun-icon.svg">
+  <style>
+    /* ---------------------------------------------------------
+       MurciaRun · estilos principales
+       Diseño adaptable, sin dependencias externas.
+       --------------------------------------------------------- */
+    :root {
+      color-scheme: light;
+      --ink: #142b2a;
+      --ink-soft: #536765;
+      --muted: #83918e;
+      --paper: #f5f7f3;
+      --surface: #ffffff;
+      --line: #e6ece7;
+      --green: #c8f169;
+      --green-dark: #315c36;
+      --teal: #102d2b;
+      --teal-2: #1b4540;
+      --orange: #f2a36f;
+      --blue: #8bc6e8;
+      --purple: #b8a4e8;
+      --pink: #eaa5b8;
+      --shadow: 0 12px 34px rgba(20, 43, 42, .07);
+      --radius: 22px;
+      --radius-sm: 15px;
+      --max-width: 1180px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+      outline: 3px solid rgba(126, 174, 77, .48);
+      outline-offset: 3px;
+    }
+    a { color: inherit; }
+    .app-shell { min-height: 100vh; padding-bottom: 92px; }
+
+    /* Cabecera */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(245, 247, 243, .92);
+      border-bottom: 1px solid rgba(225, 233, 226, .88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+    .header-inner {
+      width: min(var(--max-width), calc(100% - 48px));
+      min-height: 76px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; min-width: max-content; }
+    .brand-mark {
+      width: 40px; height: 40px; display: grid; place-items: center;
+      border-radius: 13px; background: var(--teal); color: var(--green);
+      box-shadow: 0 5px 13px rgba(16, 45, 43, .18);
+    }
+    .brand-name { display: block; font-size: 20px; line-height: 1.05; font-weight: 850; letter-spacing: -.9px; }
+    .brand-name span { color: #5e873d; }
+    .brand-caption { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 1.15px; text-transform: uppercase; }
+    .desktop-nav { display: flex; align-items: center; gap: 7px; }
+    .nav-button {
+      border: 0; background: transparent; color: #60716d; border-radius: 12px;
+      padding: 10px 14px; font-size: 13px; font-weight: 750; transition: .2s ease;
+    }
+    .nav-button:hover { background: #eaf0e8; color: var(--ink); }
+    .nav-button.active { background: #e8f0dc; color: #315c36; }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .button-primary, .button-dark, .button-quiet {
+      border: 0; display: inline-flex; justify-content: center; align-items: center; gap: 9px;
+      min-height: 45px; padding: 0 17px; border-radius: 13px; font-weight: 800; font-size: 13px;
+      text-decoration: none; transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+    }
+    .button-primary { background: var(--green); color: #1b3022; box-shadow: 0 6px 15px rgba(133, 171, 64, .15); }
+    .button-primary:hover { transform: translateY(-2px); box-shadow: 0 9px 19px rgba(133, 171, 64, .22); background: #d3f784; }
+    .button-dark { background: var(--teal); color: white; }
+    .button-dark:hover { background: var(--teal-2); transform: translateY(-1px); }
+    .button-quiet { background: #eef2ed; color: var(--ink); }
+    .button-quiet:hover { background: #e5ebe3; }
+    .icon-button {
+      width: 42px; height: 42px; display: inline-grid; place-items: center; border: 1px solid var(--line);
+      background: white; color: var(--ink); border-radius: 13px; transition: .18s ease;
+    }
+    .icon-button:hover { background: #f0f4ec; transform: translateY(-1px); }
+
+    main { width: min(var(--max-width), calc(100% - 48px)); margin: 0 auto; }
+    .view { display: none; padding: 34px 0 26px; animation: viewIn .28s ease both; }
+    .view.active { display: block; }
+    @keyframes viewIn { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Inicio */
+    .hero {
+      position: relative; overflow: hidden; display: grid; grid-template-columns: 1.3fr .7fr; gap: 25px;
+      min-height: 310px; padding: clamp(28px, 5vw, 54px); border-radius: 29px;
+      color: white; background: radial-gradient(circle at 82% 14%, rgba(200, 241, 105, .19), transparent 28%),
+        linear-gradient(118deg, #102d2b 0%, #173e38 60%, #245346 100%);
+      box-shadow: 0 18px 38px rgba(16, 45, 43, .13);
+    }
+    .hero::before, .hero::after { content: ""; position: absolute; border: 1px solid rgba(210, 245, 166, .14); border-radius: 50%; pointer-events: none; }
+    .hero::before { width: 390px; height: 390px; right: -104px; top: -225px; }
+    .hero::after { width: 275px; height: 275px; right: -48px; top: -170px; }
+    .hero-copy { position: relative; z-index: 1; align-self: center; max-width: 620px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; color: #d0ef9b; font-size: 11px; font-weight: 850; text-transform: uppercase; letter-spacing: 1.4px; }
+    .eyebrow-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 5px rgba(200, 241, 105, .12); }
+    .hero h1 { max-width: 560px; margin: 18px 0 13px; font-size: clamp(35px, 5.4vw, 58px); line-height: .99; letter-spacing: -2.8px; font-weight: 850; }
+    .hero h1 em { color: var(--green); font-style: normal; }
+    .hero p { max-width: 470px; margin: 0; color: rgba(255,255,255,.72); font-size: 15px; line-height: 1.7; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 11px; margin-top: 27px; }
+    .hero .button-quiet { background: rgba(255,255,255,.11); border: 1px solid rgba(255,255,255,.13); color: white; }
+    .hero .button-quiet:hover { background: rgba(255,255,255,.18); }
+    .hero-feature { position: relative; z-index: 1; align-self: center; justify-self: end; width: min(100%, 290px); }
+    .feature-card {
+      padding: 20px; border: 1px solid rgba(255,255,255,.17); border-radius: 21px;
+      background: rgba(255,255,255,.09); backdrop-filter: blur(12px); box-shadow: 0 14px 30px rgba(0,0,0,.12);
+    }
+    .feature-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: rgba(255,255,255,.72); font-size: 11px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+    .feature-tag { padding: 5px 8px; border-radius: 8px; background: rgba(200,241,105,.16); color: #d8f69e; letter-spacing: .3px; }
+    .feature-date { display: flex; align-items: center; gap: 13px; margin: 22px 0 13px; }
+    .date-tile { width: 55px; height: 59px; display: grid; place-content: center; text-align: center; border-radius: 13px; background: var(--green); color: var(--teal); }
+    .date-tile strong { font-size: 23px; line-height: 1; }
+    .date-tile span { margin-top: 4px; font-size: 9px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; }
+    .feature-event-title { font-size: 18px; line-height: 1.2; font-weight: 850; }
+    .feature-meta { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: rgba(255,255,255,.65); font-size: 12px; }
+    .feature-link { display: inline-flex; align-items: center; gap: 7px; margin-top: 17px; padding: 0; border: 0; background: transparent; color: var(--green); font-size: 12px; font-weight: 850; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 20px 0 35px; }
+    .stat-card { min-height: 103px; display: flex; align-items: center; gap: 15px; padding: 19px 21px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+    .stat-icon { width: 43px; height: 43px; display: grid; place-items: center; border-radius: 13px; background: #edf3e5; color: #51743f; }
+    .stat-value { display: block; font-size: 25px; line-height: 1; font-weight: 850; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+    .stat-label { display: block; margin-top: 6px; color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: .45px; text-transform: uppercase; }
+
+    .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin: 0 0 17px; }
+    .section-kicker { margin: 0 0 5px; color: #70904f; font-size: 10px; font-weight: 900; letter-spacing: 1.4px; text-transform: uppercase; }
+    .section-heading h2, .page-title { margin: 0; color: var(--ink); font-size: clamp(24px, 3vw, 31px); line-height: 1.1; font-weight: 850; letter-spacing: -1.1px; }
+    .text-link { display: inline-flex; align-items: center; gap: 7px; padding: 7px 0; border: 0; background: transparent; color: #4a703c; font-size: 12px; font-weight: 850; }
+    .text-link:hover { color: #1f402b; }
+    .event-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .event-card { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 19px; background: var(--surface); box-shadow: 0 4px 15px rgba(20,43,42,.025); transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+    .event-card:hover { transform: translateY(-3px); border-color: #d8e4d4; box-shadow: var(--shadow); }
+    .event-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .category-pill { display: inline-flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; padding: 6px 9px; border-radius: 8px; background: #eef3e8; color: #4d6e3b; font-size: 10px; font-weight: 850; white-space: nowrap; }
+    .category-pill .category-icon { font-size: 12px; }
+    .favorite-button { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 11px; background: white; color: #879590; transition: .18s ease; }
+    .favorite-button:hover { color: #d16b75; background: #fff5f6; border-color: #f2d9dc; }
+    .favorite-button.is-favorite { color: #d66d7b; background: #fff1f3; border-color: #f4d6dc; }
+    .event-card h3 { min-height: 47px; margin: 14px 0 11px; font-size: 17px; line-height: 1.28; letter-spacing: -.4px; font-weight: 850; }
+    .event-detail-line { display: flex; align-items: center; gap: 8px; margin: 7px 0; color: #71807c; font-size: 12px; }
+    .event-detail-line svg { flex: 0 0 auto; color: #87958f; }
+    .event-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 17px; padding-top: 13px; border-top: 1px solid #eff2ee; }
+    .event-date-label { color: #536661; font-size: 11px; font-weight: 800; }
+    .more-button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 0 7px 8px; border: 0; background: transparent; color: #456b3a; font-size: 11px; font-weight: 900; white-space: nowrap; }
+
+    /* Listado y filtros */
+    .page-intro { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 23px; }
+    .page-intro p { max-width: 570px; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+    .filters-panel { display: grid; grid-template-columns: minmax(220px, 1.6fr) minmax(170px, .8fr) minmax(155px, .65fr); gap: 11px; padding: 13px; margin-bottom: 15px; border: 1px solid var(--line); border-radius: 18px; background: white; }
+    .field-wrap { position: relative; }
+    .field-wrap > svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: #8b9893; pointer-events: none; }
+    .field-control { width: 100%; min-height: 45px; padding: 0 13px; border: 1px solid #e8ede8; border-radius: 12px; outline: none; background: #fbfcfa; color: var(--ink); font-size: 12px; }
+    .field-control.with-icon { padding-left: 39px; }
+    .field-control:focus { border-color: #a7c27c; background: white; box-shadow: 0 0 0 3px rgba(167,194,124,.13); }
+    .filter-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 2px 16px; color: var(--muted); font-size: 11px; }
+    .result-count strong { color: var(--ink); }
+    .clear-filters { padding: 4px 0; border: 0; background: transparent; color: #567d43; font-weight: 800; font-size: 11px; }
+    .empty-state { grid-column: 1 / -1; display: grid; place-items: center; padding: 52px 20px; border: 1px dashed #d7e1d6; border-radius: 20px; background: rgba(255,255,255,.6); text-align: center; }
+    .empty-icon { width: 54px; height: 54px; display: grid; place-items: center; margin-bottom: 13px; border-radius: 17px; background: #edf3e8; color: #64864b; }
+    .empty-state h3 { margin: 0 0 5px; font-size: 17px; }
+    .empty-state p { max-width: 340px; margin: 0; color: var(--muted); font-size: 12px; }
+
+    /* Calendario */
+    .calendar-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(250px, .75fr); gap: 16px; align-items: start; }
+    .calendar-panel, .calendar-agenda { border: 1px solid var(--line); border-radius: 20px; background: white; overflow: hidden; }
+    .calendar-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 19px 20px; border-bottom: 1px solid #edf1ed; }
+    .calendar-month { font-size: 18px; font-weight: 850; letter-spacing: -.5px; text-transform: capitalize; }
+    .calendar-controls { display: flex; align-items: center; gap: 6px; }
+    .calendar-controls .icon-button { width: 34px; height: 34px; border-radius: 10px; }
+    .calendar-today { min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #fafcf9; color: #52635e; font-size: 10px; font-weight: 850; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); padding: 10px 14px 15px; }
+    .weekday { padding: 8px 0; color: #9aa59f; text-align: center; text-transform: uppercase; letter-spacing: .7px; font-size: 9px; font-weight: 900; }
+    .calendar-day { position: relative; min-height: 69px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 9px 3px 5px; border: 0; border-radius: 11px; background: transparent; color: #566862; transition: .15s ease; }
+    .calendar-day:hover { background: #f2f6ed; }
+    .calendar-day.outside { color: #c1c9c2; }
+    .calendar-day.selected { background: #eaf2df; color: #315c36; }
+    .calendar-day.today .day-number { border: 1px solid #91b66a; }
+    .day-number { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 9px; font-size: 11px; font-weight: 800; }
+    .day-dots { display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 5px; }
+    .day-dot { width: 5px; height: 5px; display: inline-block; border-radius: 50%; background: #86a95b; }
+    .calendar-agenda { padding: 20px; }
+    .agenda-heading { margin: 0 0 4px; font-size: 16px; font-weight: 850; letter-spacing: -.4px; }
+    .agenda-date { margin: 0 0 17px; color: var(--muted); font-size: 11px; text-transform: capitalize; }
+    .agenda-event { padding: 12px 0; border-top: 1px solid #edf1ed; }
+    .agenda-event:first-of-type { border-top: 0; }
+    .agenda-event h4 { margin: 8px 0 4px; font-size: 13px; line-height: 1.3; }
+    .agenda-event p { margin: 0; color: var(--muted); font-size: 11px; }
+    .agenda-empty { padding: 22px 8px; color: #86938d; text-align: center; font-size: 12px; }
+
+    /* Favoritos y formulario */
+    .favorites-note { margin: 9px 0 22px; color: var(--muted); font-size: 13px; }
+    .form-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 17px; align-items: start; }
+    .form-card, .form-aside { padding: 23px; border: 1px solid var(--line); border-radius: 20px; background: white; }
+    .form-card h2 { margin: 0 0 5px; font-size: 19px; letter-spacing: -.5px; }
+    .form-subtitle { margin: 0 0 21px; color: var(--muted); font-size: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+    .form-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .form-field.full { grid-column: 1 / -1; }
+    .form-field label { color: #52645e; font-size: 11px; font-weight: 850; }
+    .form-field input, .form-field select, .form-field textarea { width: 100%; min-height: 43px; padding: 10px 12px; border: 1px solid #e3eae3; border-radius: 11px; background: #fbfcfa; color: var(--ink); outline: none; font-size: 12px; }
+    .form-field textarea { min-height: 105px; resize: vertical; line-height: 1.55; }
+    .form-field input:focus, .form-field select:focus, .form-field textarea:focus { border-color: #a7c27c; background: white; box-shadow: 0 0 0 3px rgba(167,194,124,.13); }
+    .form-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 19px; }
+    .form-hint { max-width: 380px; color: #8a9690; font-size: 10px; }
+    .form-aside { background: var(--teal); color: white; }
+    .aside-icon { width: 43px; height: 43px; display: grid; place-items: center; margin-bottom: 18px; border-radius: 13px; background: rgba(200,241,105,.15); color: var(--green); }
+    .form-aside h3 { margin: 0 0 9px; font-size: 18px; letter-spacing: -.4px; }
+    .form-aside p { margin: 0; color: rgba(255,255,255,.67); font-size: 12px; line-height: 1.7; }
+    .aside-divider { height: 1px; margin: 19px 0; background: rgba(255,255,255,.14); }
+    .aside-list { display: grid; gap: 12px; color: rgba(255,255,255,.8); font-size: 11px; }
+    .aside-list span { display: flex; gap: 8px; align-items: flex-start; }
+    .aside-list svg { flex: 0 0 auto; color: var(--green); }
+
+    /* Pie de página y navegación móvil */
+    .footer { width: min(var(--max-width), calc(100% - 48px)); margin: 35px auto 0; padding: 20px 0 8px; border-top: 1px solid var(--line); color: #95a09a; font-size: 10px; display: flex; justify-content: space-between; gap: 18px; }
+    .demo-label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 7px; background: #fff3dc; color: #946b24; font-size: 9px; font-weight: 900; letter-spacing: .7px; text-transform: uppercase; }
+    .bottom-nav { display: none; }
+
+    /* Diálogo de detalle */
+    dialog { width: min(520px, calc(100% - 28px)); max-height: min(86vh, 760px); padding: 0; border: 1px solid rgba(226,235,226,.9); border-radius: 24px; background: white; color: var(--ink); box-shadow: 0 25px 80px rgba(10,32,29,.28); overflow: auto; }
+    dialog::backdrop { background: rgba(10, 28, 26, .58); backdrop-filter: blur(4px); }
+    .dialog-content { padding: 25px; }
+    .dialog-head { display: flex; justify-content: space-between; gap: 15px; align-items: flex-start; }
+    .dialog-date { color: #6a8452; font-size: 11px; font-weight: 850; letter-spacing: .6px; text-transform: uppercase; }
+    .dialog-content h2 { margin: 11px 0 11px; font-size: 25px; line-height: 1.14; letter-spacing: -.9px; }
+    .dialog-meta { display: flex; flex-wrap: wrap; gap: 12px; margin: 15px 0; color: #6f7f79; font-size: 12px; }
+    .dialog-description { margin: 18px 0; color: #53645e; font-size: 13px; line-height: 1.75; }
+    .dialog-notice { padding: 11px 13px; border-radius: 11px; background: #f3f6ef; color: #65735d; font-size: 10px; line-height: 1.6; }
+    .dialog-actions { display: flex; gap: 9px; margin-top: 19px; }
+    .dialog-actions > * { flex: 1; }
+    .toast { position: fixed; z-index: 80; left: 50%; bottom: 100px; transform: translate(-50%, 15px); max-width: calc(100% - 32px); padding: 12px 17px; border-radius: 13px; background: #173b34; color: white; font-size: 12px; font-weight: 750; box-shadow: 0 10px 30px rgba(0,0,0,.2); opacity: 0; pointer-events: none; transition: .22s ease; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 900px) {
+      .event-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hero { grid-template-columns: 1fr .72fr; }
+      .calendar-layout { grid-template-columns: 1fr; }
+      .calendar-agenda { min-height: 150px; }
+      .form-layout { grid-template-columns: 1fr 260px; }
+    }
+    @media (max-width: 700px) {
+      .app-shell { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+      .header-inner { width: calc(100% - 32px); min-height: 66px; gap: 10px; }
+      .brand-mark { width: 36px; height: 36px; border-radius: 11px; }
+      .brand-name { font-size: 18px; }
+      .brand-caption { font-size: 8px; }
+      .desktop-nav { display: none; }
+      .header-actions .button-primary { min-height: 39px; padding: 0 12px; font-size: 11px; }
+      .header-actions .button-primary svg { width: 15px; }
+      main { width: calc(100% - 32px); }
+      .view { padding: 23px 0 15px; }
+      .hero { display: block; min-height: 0; padding: 28px 23px 22px; border-radius: 23px; }
+      .hero h1 { margin-top: 16px; font-size: clamp(37px, 11vw, 49px); letter-spacing: -2px; }
+      .hero p { font-size: 13px; }
+      .hero-actions { margin-top: 20px; }
+      .hero-actions .button-primary, .hero-actions .button-quiet { min-height: 42px; padding: 0 13px; font-size: 11px; }
+      .hero-feature { width: 100%; margin-top: 23px; }
+      .feature-card { padding: 15px 16px; }
+      .feature-date { margin: 13px 0 8px; }
+      .feature-link { margin-top: 11px; }
+      .stats-grid { gap: 8px; margin: 13px 0 29px; }
+      .stat-card { min-height: 86px; display: block; padding: 12px; border-radius: 15px; }
+      .stat-icon { width: 30px; height: 30px; margin-bottom: 9px; border-radius: 9px; }
+      .stat-icon svg { width: 16px; height: 16px; }
+      .stat-value { font-size: 21px; }
+      .stat-label { margin-top: 4px; font-size: 8px; letter-spacing: .25px; }
+      .section-heading { align-items: center; margin-bottom: 13px; }
+      .section-heading h2, .page-title { font-size: 25px; }
+      .event-grid { grid-template-columns: 1fr; gap: 10px; }
+      .event-card { padding: 15px; border-radius: 16px; }
+      .event-card h3 { min-height: 0; margin: 10px 0 8px; font-size: 16px; }
+      .event-card-footer { margin-top: 12px; }
+      .page-intro { align-items: flex-start; flex-direction: column; margin-bottom: 17px; }
+      .page-intro .button-primary { min-height: 40px; }
+      .filters-panel { grid-template-columns: 1fr 1fr; gap: 8px; padding: 9px; border-radius: 15px; }
+      .filters-panel .search-field { grid-column: 1 / -1; }
+      .field-control { min-height: 42px; font-size: 11px; }
+      .calendar-top { padding: 15px 13px; }
+      .calendar-month { font-size: 16px; }
+      .calendar-grid { padding: 7px 6px 11px; }
+      .calendar-day { min-height: 56px; gap: 3px; padding-top: 6px; }
+      .weekday { font-size: 8px; }
+      .day-number { width: 27px; height: 27px; }
+      .calendar-agenda { padding: 17px; }
+      .form-layout { grid-template-columns: 1fr; }
+      .form-card, .form-aside { padding: 18px; }
+      .form-grid { grid-template-columns: 1fr; gap: 12px; }
+      .form-field.full { grid-column: auto; }
+      .form-actions { align-items: stretch; flex-direction: column-reverse; }
+      .form-actions .button-primary { width: 100%; }
+      .footer { width: calc(100% - 32px); flex-direction: column; gap: 5px; margin-top: 24px; padding-top: 14px; }
+      .bottom-nav {
+        position: fixed; z-index: 40; left: 0; right: 0; bottom: 0;
+        display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+        padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+        border-top: 1px solid rgba(225,233,226,.95); background: rgba(255,255,255,.95);
+        backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      }
+      .bottom-nav button { min-width: 0; min-height: 51px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: 12px; background: transparent; color: #87958f; font-size: 9px; font-weight: 800; }
+      .bottom-nav button.active { background: #edf4e5; color: #456d39; }
+      .bottom-nav button svg { width: 19px; height: 19px; }
+      .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
+      .dialog-content { padding: 21px; }
+      .dialog-content h2 { font-size: 22px; }
+    }
+    @media (max-width: 370px) {
+      .header-actions .button-primary { width: 40px; padding: 0; overflow: hidden; font-size: 0; gap: 0; }
+      .header-actions .button-primary svg { width: 18px; }
+      .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .stat-card { padding: 10px 8px; }
+      .stat-label { font-size: 7px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+
+
+    /* =========================================================
+       MurciaRun · identidad visual renovada
+       Inspiración: torre de la Catedral, río Segura y huerta.
+       ========================================================= */
+    :root {
+      --ink: #202923;
+      --ink-soft: #59675f;
+      --muted: #89938b;
+      --paper: #f7f7f3;
+      --surface: #ffffff;
+      --line: #e7eae3;
+      --green: #315c45;
+      --green-dark: #234533;
+      --teal: #203d32;
+      --teal-2: #2c5140;
+      --lime: #dce8c9;
+      --orange: #d98259;
+      --shadow: 0 14px 38px rgba(31, 48, 37, .075);
+      --radius: 22px;
+      --radius-sm: 15px;
+      --max-width: 1220px;
+    }
+    body { background: var(--paper); color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: -.01em; }
+    .app-shell { padding-bottom: 96px; }
+    .app-header { background: rgba(250,250,247,.91); border-bottom: 1px solid rgba(224,229,220,.9); }
+    .header-inner { min-height: 78px; }
+    .brand { gap: 12px; }
+    .brand-mark { width: 45px; height: 45px; border-radius: 15px; background: var(--green-dark); color: #fbfaf5; box-shadow: 0 5px 14px rgba(35,69,51,.13); }
+    .brand-name { color: #202923; font-size: 21px; font-weight: 790; letter-spacing: -1.05px; }
+    .brand-name span { color: var(--orange); }
+    .brand-caption { margin-top: 4px; color: #7b857d; font-size: 9px; letter-spacing: 1.05px; }
+    .desktop-nav { gap: 5px; }
+    .nav-button { padding: 10px 14px; border-radius: 10px; color: #68746c; font-size: 12px; font-weight: 700; }
+    .nav-button:hover { background: #eef1e9; color: var(--green-dark); }
+    .nav-button.active { background: #e9eee4; color: var(--green-dark); }
+    .button-primary, .button-dark, .button-quiet { min-height: 44px; padding: 0 16px; border-radius: 11px; font-size: 12px; font-weight: 760; }
+    .button-primary { background: var(--green); color: #fff; box-shadow: 0 5px 12px rgba(49,92,69,.13); }
+    .button-primary:hover { background: #274c38; box-shadow: 0 8px 18px rgba(49,92,69,.17); }
+    .button-dark { background: #233e32; }
+    .button-quiet { background: #eff1eb; color: #35453a; }
+    .button-quiet:hover { background: #e5e9df; }
+    .icon-button { border-color: #e6e9e2; border-radius: 11px; color: #46564b; }
+    main { width: min(var(--max-width), calc(100% - 56px)); }
+    .view { padding: 38px 0 30px; }
+
+    /* Cabecera de inicio: composición editorial clara y aireada. */
+    .hero {
+      min-height: 330px; grid-template-columns: 1.08fr .92fr; gap: 20px;
+      padding: clamp(28px, 4.8vw, 54px); border: 1px solid #e5e9df; border-radius: 27px;
+      color: var(--ink); background: linear-gradient(118deg, #f0f2eb 0%, #e9eee5 100%);
+      box-shadow: 0 10px 30px rgba(39,61,44,.045);
+    }
+    .hero::before, .hero::after { display: none; }
+    .hero-copy { max-width: 590px; }
+    .eyebrow { color: #647a64; font-size: 10px; letter-spacing: 1.35px; }
+    .eyebrow-dot { background: var(--orange); box-shadow: 0 0 0 5px rgba(217,130,89,.12); }
+    .hero h1 { margin: 17px 0 14px; color: #202923; font-size: clamp(36px, 4.8vw, 56px); line-height: 1.02; letter-spacing: -2.55px; font-weight: 790; }
+    .hero h1 em { color: var(--green); }
+    .hero p { max-width: 480px; color: #68746b; font-size: 14px; line-height: 1.75; }
+    .hero-actions { margin-top: 25px; gap: 10px; }
+    .hero .button-quiet { background: rgba(255,255,255,.72); border: 1px solid #e2e7dc; color: #35483b; }
+    .hero .button-quiet:hover { background: #fff; }
+    .hero-visual { position: relative; z-index: 1; min-height: 260px; display: flex; align-items: flex-end; justify-content: flex-end; }
+    .hero-landscape { position: absolute; inset: 0 0 0 0; width: 100%; height: 100%; object-fit: contain; object-position: center; }
+    .hero-feature { position: relative; z-index: 2; width: min(278px, 76%); margin: 0 0 5px 0; }
+    .feature-card { padding: 16px 17px; border: 1px solid rgba(255,255,255,.85); border-radius: 16px; background: rgba(255,255,255,.91); backdrop-filter: blur(12px); box-shadow: 0 10px 26px rgba(34,55,40,.1); }
+    .feature-top { color: #7a857b; font-size: 9px; letter-spacing: .85px; }
+    .feature-tag { background: #edf2e7; color: #4d6b4e; }
+    .feature-date { margin: 14px 0 10px; gap: 11px; }
+    .date-tile { width: 47px; height: 51px; border-radius: 11px; background: #e5edda; color: #315c45; }
+    .date-tile strong { font-size: 21px; }
+    .feature-event-title { color: #26332a; font-size: 15px; }
+    .feature-meta { color: #859087; font-size: 10px; }
+    .feature-link { margin-top: 12px; color: #42694b; font-size: 11px; }
+    .hero-visual-label { position: absolute; right: 4px; top: 5px; color: rgba(58,83,62,.55); font-size: 8px; font-weight: 850; letter-spacing: 1.4px; }
+
+    .stats-grid { gap: 13px; margin: 18px 0 39px; }
+    .stat-card { min-height: 94px; gap: 14px; padding: 18px 20px; border-color: #e8ebe4; border-radius: 16px; box-shadow: 0 3px 12px rgba(32,50,37,.025); }
+    .stat-icon { width: 40px; height: 40px; border-radius: 12px; background: #eef2e9; color: #58735c; }
+    .stat-value { color: #29362c; font-size: 24px; font-weight: 770; }
+    .stat-label { color: #929a91; font-size: 9px; letter-spacing: .75px; }
+    .section-kicker { color: #87927f; font-size: 9px; letter-spacing: 1.55px; }
+    .section-heading { margin-bottom: 19px; }
+    .section-heading h2, .page-title { color: #253129; font-weight: 770; letter-spacing: -1px; }
+    .text-link { color: #496b4e; font-size: 11px; }
+    .text-link:hover { color: #243f2e; }
+
+    /* Tarjetas con cartel real o fallback de disciplina. */
+    .event-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 17px; }
+    .event-card {
+      display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden;
+      border: 1px solid #e8ebe5; border-radius: 18px; background: #fff;
+      box-shadow: 0 4px 15px rgba(25,45,31,.035); transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+    }
+    .event-card:hover { transform: translateY(-3px); border-color: #d8e1d5; box-shadow: 0 15px 32px rgba(25,45,31,.09); }
+    .event-card-media { position: relative; height: 188px; overflow: hidden; background: #eff1eb; }
+    .event-poster { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    .event-poster.has-poster { background: #f0f1ec; }
+    .event-poster-image { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; background: #f0f1ec; }
+    .poster-fallback {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
+      background: radial-gradient(circle at 82% 18%, rgba(255,255,255,.82), transparent 31%), linear-gradient(135deg, var(--poster-bg, #e8eee4), var(--poster-bg-deep, #dbe5d8));
+      color: var(--poster-ink, #365341);
+    }
+    .event-poster.has-poster .poster-fallback { display: none; }
+    .poster-fallback::before, .poster-fallback::after { content: ""; position: absolute; border: 1px solid currentColor; border-radius: 50%; opacity: .12; }
+    .poster-fallback::before { width: 220px; height: 220px; right: -75px; top: -95px; }
+    .poster-fallback::after { width: 160px; height: 160px; right: -42px; top: -65px; }
+    .poster-watermark { position: absolute; right: 24px; top: 23px; font-size: 86px; line-height: 1; opacity: .16; filter: grayscale(1); }
+    .poster-center { position: relative; z-index: 1; display: grid; justify-items: center; gap: 8px; text-align: center; }
+    .poster-symbol { display: grid; place-items: center; width: 66px; height: 66px; border: 1px solid rgba(255,255,255,.74); border-radius: 22px; background: rgba(255,255,255,.38); box-shadow: 0 8px 22px rgba(44,66,49,.08); font-size: 34px; }
+    .poster-wordmark { color: currentColor; font-size: 9px; font-weight: 900; letter-spacing: 2px; }
+    .poster-caption { color: currentColor; font-size: 9px; font-weight: 650; letter-spacing: .3px; opacity: .65; }
+    .event-card-tools { position: absolute; top: 12px; right: 12px; z-index: 2; }
+    .favorite-button { width: 35px; height: 35px; border: 1px solid rgba(255,255,255,.84); border-radius: 50%; background: rgba(255,255,255,.94); color: #6e7b72; box-shadow: 0 3px 12px rgba(20,35,24,.1); }
+    .favorite-button:hover { color: #bf6d65; background: #fff; border-color: #f4d9d5; }
+    .favorite-button.is-favorite { color: #c36e68; background: #fff3f1; border-color: #f3dad6; }
+    .event-card-body { display: flex; flex: 1; flex-direction: column; padding: 16px 17px 15px; }
+    .event-card-kicker { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+    .category-pill { padding: 5px 8px; border-radius: 7px; font-size: 9px; font-weight: 800; letter-spacing: .1px; }
+    .category-pill .category-icon { font-size: 11px; }
+    .event-card h3 { min-height: 44px; margin: 12px 0 9px; color: #29352d; font-size: 16px; line-height: 1.3; font-weight: 760; letter-spacing: -.42px; }
+    .event-detail-line { gap: 7px; margin: 6px 0; color: #7e8981; font-size: 11px; }
+    .event-detail-line svg { color: #9aa49b; }
+    .event-card-footer { margin-top: auto; padding-top: 13px; border-top: 1px solid #f0f1ed; }
+    .event-date-label { color: #8b958b; font-size: 10px; font-weight: 750; }
+    .more-button { color: #42664a; font-size: 10px; font-weight: 850; }
+    .more-button:hover { color: #203e2c; }
+
+    /* Listado y filtros */
+    .page-intro { margin-bottom: 22px; }
+    .page-intro p { color: #858f87; font-size: 12px; line-height: 1.65; }
+    .page-intro .page-title { font-size: clamp(26px,3vw,34px); }
+    .filters-panel { grid-template-columns: minmax(220px,1.5fr) minmax(170px,.85fr) minmax(155px,.7fr); gap: 9px; padding: 10px; border-color: #e8ebe5; border-radius: 15px; box-shadow: 0 3px 12px rgba(26,46,31,.025); }
+    .field-control { min-height: 43px; border-color: #e9ece6; border-radius: 10px; background: #fafbf8; color: #435047; font-size: 11px; }
+    .field-control:focus { border-color: #9aaf95; box-shadow: 0 0 0 3px rgba(111,143,105,.12); }
+    .filter-meta { margin-bottom: 13px; color: #90998f; font-size: 10px; }
+    .clear-filters { color: #557456; font-size: 10px; }
+    .demo-label { background: #f4eee3; color: #987446; border-radius: 6px; font-size: 8px; letter-spacing: .8px; }
+    .empty-state { border-color: #dce3d8; background: rgba(255,255,255,.78); }
+    .empty-icon { background: #eff3eb; color: #637d61; }
+
+    /* Calendario */
+    .calendar-panel, .calendar-agenda { border-color: #e8ebe5; border-radius: 17px; box-shadow: 0 4px 15px rgba(26,46,31,.025); }
+    .calendar-top { padding: 18px 20px; border-bottom-color: #edf0ea; }
+    .calendar-month { color: #2b382f; font-size: 17px; font-weight: 760; }
+    .calendar-controls .icon-button { width: 33px; height: 33px; }
+    .calendar-today { border-color: #e7ebe3; background: #f8faf6; color: #5e705f; }
+    .weekday { color: #9aa39a; font-size: 8px; }
+    .calendar-day { color: #58665a; }
+    .calendar-day:hover { background: #f2f4ee; }
+    .calendar-day.selected { background: #e9efe4; color: #34563e; }
+    .calendar-day.today .day-number { border-color: #8ea78a; }
+    .day-dot { background: #d98259; }
+    .agenda-heading { color: #2d392f; font-size: 15px; }
+    .agenda-date { color: #929a91; }
+    .agenda-event { border-top-color: #edf0ea; }
+    .agenda-event h4 { color: #344137; font-size: 12px; }
+    .agenda-event p { color: #89948a; font-size: 10px; }
+
+    /* Formulario */
+    .form-card, .form-aside { border-color: #e8ebe5; border-radius: 17px; box-shadow: 0 4px 15px rgba(26,46,31,.025); }
+    .form-card h2 { color: #2b382f; font-size: 18px; }
+    .form-subtitle, .form-hint { color: #89948b; }
+    .form-field label { color: #526254; font-size: 10px; }
+    .form-field input, .form-field select, .form-field textarea { border-color: #e7ebe4; border-radius: 10px; background: #fafbf8; color: #354238; font-size: 11px; }
+    .form-field input:focus, .form-field select:focus, .form-field textarea:focus { border-color: #9aaf95; box-shadow: 0 0 0 3px rgba(111,143,105,.12); }
+    .form-aside { background: #294b39; }
+    .aside-icon { background: rgba(255,255,255,.12); color: #e7b58e; }
+    .form-aside h3 { font-size: 17px; }
+    .form-aside p, .aside-list { color: rgba(255,255,255,.72); }
+
+    .footer { border-top-color: #e6e9e2; color: #9aa198; font-size: 9px; }
+    .bottom-nav { border-top-color: rgba(225,230,221,.95); background: rgba(250,250,247,.96); }
+    .bottom-nav button { color: #8c968d; font-size: 8px; }
+    .bottom-nav button.active { background: #edf1e8; color: #41634a; }
+    .toast { background: #294b39; }
+
+    /* Detalle: muestra igualmente el cartel o su icono de respaldo. */
+    dialog { border-color: #e6eae2; border-radius: 20px; }
+    .dialog-content { padding: 22px; }
+    .dialog-content h2 { color: #29362d; font-size: 23px; font-weight: 780; }
+    .dialog-date { color: #71866f; font-size: 10px; }
+    .dialog-meta { color: #7f8b82; font-size: 11px; }
+    .dialog-description { color: #58665c; font-size: 12px; }
+    .dialog-notice { background: #f1f3ed; color: #718071; }
+    .dialog-poster { height: 205px; margin: 17px 0 12px; overflow: hidden; border: 1px solid #e9ece6; border-radius: 14px; }
+
+    @media (max-width: 900px) {
+      .event-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .hero { grid-template-columns: 1fr .8fr; }
+      .hero-visual { min-height: 240px; }
+    }
+    @media (max-width: 700px) {
+      .app-shell { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+      .header-inner { width: calc(100% - 30px); min-height: 65px; }
+      .brand-mark { width: 38px; height: 38px; border-radius: 12px; }
+      .brand-mark svg { width: 26px; height: 26px; }
+      .brand-name { font-size: 18px; }
+      .brand-caption { font-size: 7px; letter-spacing: .9px; }
+      .header-actions .button-primary { min-height: 37px; padding: 0 10px; font-size: 10px; }
+      main { width: calc(100% - 30px); }
+      .view { padding: 23px 0 15px; }
+      .hero { display: grid; grid-template-columns: 1fr; min-height: 0; padding: 26px 22px 18px; border-radius: 21px; }
+      .hero h1 { margin: 14px 0 11px; font-size: clamp(34px,9.5vw,43px); line-height: 1.04; letter-spacing: -1.8px; }
+      .hero p { max-width: 100%; font-size: 12px; }
+      .hero-actions { margin-top: 17px; }
+      .hero-actions .button-primary, .hero-actions .button-quiet { min-height: 40px; font-size: 10px; }
+      .hero-visual { min-height: 190px; margin-top: 8px; }
+      .hero-landscape { inset: 0 0 0 0; height: 100%; }
+      .hero-feature { width: min(255px,76%); margin-bottom: 3px; }
+      .feature-card { padding: 12px 13px; border-radius: 13px; }
+      .feature-date { margin: 10px 0 6px; }
+      .feature-event-title { font-size: 13px; }
+      .feature-link { margin-top: 8px; }
+      .hero-visual-label { top: 0; right: 0; font-size: 7px; }
+      .stats-grid { gap: 7px; margin: 12px 0 29px; }
+      .stat-card { min-height: 81px; display: block; padding: 11px 10px; border-radius: 13px; }
+      .stat-icon { width: 28px; height: 28px; margin-bottom: 8px; border-radius: 9px; }
+      .stat-icon svg { width: 15px; height: 15px; }
+      .stat-value { font-size: 20px; }
+      .stat-label { margin-top: 4px; font-size: 7px; letter-spacing: .3px; }
+      .section-heading { align-items: center; margin-bottom: 12px; }
+      .section-heading h2, .page-title { font-size: 24px; }
+      .section-kicker { font-size: 8px; }
+      .section-heading .text-link { font-size: 9px; }
+      .event-grid { grid-template-columns: 1fr; gap: 10px; }
+      .event-card { display: grid; grid-template-columns: 116px minmax(0,1fr); flex-direction: initial; border-radius: 15px; }
+      .event-card-media { height: 100%; min-height: 151px; }
+      .poster-symbol { width: 48px; height: 48px; border-radius: 16px; font-size: 27px; }
+      .poster-watermark { right: 9px; top: 16px; font-size: 57px; }
+      .poster-wordmark { font-size: 7px; letter-spacing: 1.3px; }
+      .poster-caption { font-size: 7px; }
+      .event-card-body { min-width: 0; padding: 11px 11px 10px; }
+      .category-pill { max-width: calc(100% - 34px); padding: 4px 6px; font-size: 8px; white-space: normal; }
+      .event-card h3 { min-height: 0; margin: 8px 0 7px; font-size: 13px; line-height: 1.25; }
+      .event-detail-line { gap: 5px; margin: 4px 0; font-size: 9px; }
+      .event-detail-line svg { width: 13px; height: 13px; }
+      .event-card-footer { gap: 5px; margin-top: auto; padding-top: 8px; }
+      .event-date-label { font-size: 8px; }
+      .more-button { padding: 5px 0 5px 4px; font-size: 9px; }
+      .favorite-button { width: 30px; height: 30px; }
+      .favorite-button svg { width: 14px; height: 14px; }
+      .page-intro { gap: 10px; }
+      .page-intro p { font-size: 11px; }
+      .filters-panel { grid-template-columns: 1fr 1fr; gap: 7px; padding: 8px; }
+      .filters-panel .search-field { grid-column: 1 / -1; }
+      .field-control { min-height: 40px; font-size: 10px; }
+      .calendar-top { padding: 14px 12px; }
+      .calendar-grid { padding: 7px 5px 10px; }
+      .calendar-day { min-height: 54px; gap: 3px; padding-top: 5px; }
+      .weekday { font-size: 7px; }
+      .day-number { width: 26px; height: 26px; font-size: 10px; }
+      .calendar-agenda { padding: 16px; }
+      .form-layout { grid-template-columns: 1fr; }
+      .form-card, .form-aside { padding: 17px; }
+      .form-grid { grid-template-columns: 1fr; gap: 11px; }
+      .form-field.full { grid-column: auto; }
+      .form-actions { align-items: stretch; flex-direction: column-reverse; }
+      .form-actions .button-primary { width: 100%; }
+      .footer { width: calc(100% - 30px); flex-direction: column; gap: 5px; margin-top: 22px; }
+      .bottom-nav { grid-template-columns: repeat(5,1fr); padding: 7px 7px calc(7px + env(safe-area-inset-bottom)); }
+      .bottom-nav button { min-height: 49px; }
+      .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
+      .dialog-content { padding: 18px; }
+      .dialog-content h2 { font-size: 20px; }
+      .dialog-poster { height: 170px; }
+    }
+    @media (max-width: 370px) {
+      .event-card { grid-template-columns: 104px minmax(0,1fr); }
+      .event-card-body { padding: 9px; }
+      .event-card h3 { font-size: 12px; }
+      .category-pill { font-size: 7px; }
+      .stats-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+      .stat-card { padding: 9px 7px; }
+      .stat-label { font-size: 6px; }
+    }
+
+  
+    .activity-tabs{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 16px}
+    .activity-tab{border:1px solid #dce4d9;background:#fff;color:#435448;border-radius:999px;padding:10px 17px;font:inherit;font-weight:600;font-size:13px;cursor:pointer;transition:.18s ease}
+    .activity-tab:hover{border-color:#7d967e;background:#f5f8f2}
+    .activity-tab.active{background:#244b3b;color:#fff;border-color:#244b3b}
+    .activity-tab:focus-visible{outline:3px solid #d69a65;outline-offset:2px}
 </style>
 </head>
 <body>
-<header><div class="shell nav"><a class="brand" href="/"><span class="logo" aria-label="MurciaRun"><svg viewBox="0 0 512 512" role="img" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#07162b"/><path d="M352 72v48m-28 0h56m-49 0v-27l21-24 21 24v27m-42 0v74m42-74v74m-54-3h66m-57 0v25m48-25v25m-61 0h74" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M111 344 205 221l53 40 57-55 56 22 30-25" fill="none" stroke="#fff" stroke-width="39" stroke-linecap="round" stroke-linejoin="round"/><circle cx="320" cy="161" r="24" fill="#ff641f"/><path d="M88 405c100-86 211-120 338-101" fill="none" stroke="#ff641f" stroke-width="34" stroke-linecap="round"/></svg></span><span><b>MURCIA<span>RUN</span></b><small>El deporte de la Región, en un solo lugar</small></span></a><span class="status">● ACTUALIZACIÓN DIARIA</span></div></header>
-<main class="shell">
-<section class="hero"><div class="hero-grid"><div><div class="eyebrow">Corre · pedalea · nada · compite</div><h1>Tu próximo reto<br>está en <em>Murcia.</em></h1><p class="lead">Carreras populares, trail, triatlón, duatlón, ciclismo, natación, CrossFit y competiciones HYROX. Un calendario deportivo organizado por secciones, con carteles y enlaces de los organizadores.</p></div><aside class="hero-panel"><div class="eyebrow">Agenda deportiva</div><h2>Encuentra una prueba.<br>Marca tu objetivo.</h2><p>Explora cada disciplina por separado y consulta las próximas fechas sin una lista interminable.</p><strong id="hero-events">—</strong><p>pruebas próximas en el calendario</p></aside></div>
-<div class="stats"><div class="stat"><b id="stat-total">—</b><span>Pruebas disponibles</span></div><div class="stat"><b id="stat-municipios">—</b><span>Municipios y sedes</span></div><div class="stat"><b id="stat-modalidades">—</b><span>Modalidades</span></div></div></section>
-<section id="eventos"><div class="section-head"><div><div class="kicker">Tu agenda</div><h2 id="section-title">Todas las pruebas</h2></div><div class="note" id="last-updated">Conectando con el calendario…</div></div>
-<nav class="page-tabs" id="page-tabs" aria-label="Secciones deportivas">
-<button class="page-tab active" data-category="Todos">Todo</button><button class="page-tab" data-category="Asfalto">Running</button><button class="page-tab" data-category="Campo a través">Campo a través</button><button class="page-tab" data-category="Trail">Trail</button><button class="page-tab" data-category="Triatlón">Triatlón</button><button class="page-tab" data-category="Duatlón">Duatlón</button><button class="page-tab" data-category="Acuatlón">Acuatlón</button><button class="page-tab" data-category="Atletismo">Atletismo</button><button class="page-tab" data-category="Ciclismo">Ciclismo</button><button class="page-tab" data-category="Natación">Natación</button><button class="page-tab" data-category="CrossFit">CrossFit</button><button class="page-tab" data-category="HYROX">HYROX</button><button class="page-tab" data-category="Híbrida">Híbridas</button></nav>
-<div class="filters"><div class="filter-grid"><div><label class="filter-label" for="search-input">Buscar prueba</label><input class="field" id="search-input" type="search" placeholder="Nombre, municipio o modalidad…"></div><div><label class="filter-label" for="municipio-select">Municipio / sede</label><select class="field" id="municipio-select"><option value="Todos">Todas las sedes</option></select></div><div><label class="filter-label" for="fuente-select">Fuente</label><select class="field" id="fuente-select"><option value="Todos">Todas las fuentes</option></select></div></div><div class="mode-row"><label class="filter-label" for="modalidad-selector">Modalidad</label><select class="mode-select" id="modalidad-selector" aria-label="Filtrar por modalidad"><option value="Todos">Todas las modalidades</option></select></div><div class="filter-foot"><span id="results-count">Cargando eventos…</span><button class="reset" id="reset-filters">Restablecer filtros ↺</button></div></div>
-<div class="events-grid" id="events-grid" aria-live="polite"><div class="empty">Cargando el calendario de MurciaRun…</div></div><div class="pagination" id="pagination"></div></section>
-<section class="sources" id="fuentes"><div class="kicker">Fuentes oficiales y calendarios</div><div class="source-list">
-<a class="source-chip" href="https://www.famu.es/" target="_blank" rel="noopener">FAMU · Atletismo</a><a class="source-chip" href="https://trimurcia.es/calendario-2027" target="_blank" rel="noopener">FTRM · Triatlón y Duatlón</a><a class="source-chip" href="https://www.fmrm.net/competiciones/competiciones-oficiales-de-carreras-por-montana" target="_blank" rel="noopener">FMRM · Montaña</a><a class="source-chip" href="https://fnrm.es/aguas-abiertas-competiciones/" target="_blank" rel="noopener">FNRM · Natación</a><a class="source-chip" href="https://www.murciaciclismo.com/" target="_blank" rel="noopener">FCRM · Ciclismo</a><a class="source-chip" href="https://www.alcanzatumeta.es/" target="_blank" rel="noopener">Alcanza Tu Meta</a><a class="source-chip" href="https://www.asuspuestos.es/" target="_blank" rel="noopener">Asuspuestos</a><a class="source-chip" href="https://www.rockthesport.com/" target="_blank" rel="noopener">RockTheSport</a><a class="source-chip" href="https://hyrox.es/eventos/" target="_blank" rel="noopener">HYROX España · calendario oficial</a>
-</div></section></main>
-<footer><div class="shell footer-row"><span>© 2026 MurciaRun · Calendario deportivo regional.</span><span id="connection-status">Conectando con Firebase…</span></div><div class="shell" style="margin-top:8px">Las fechas, imágenes y enlaces pertenecen a sus organizadores. Comprueba siempre los detalles en la ficha oficial.</div></footer>
-<nav class="mobile-dock" aria-label="Navegación rápida"><button class="active" data-jump="Todos">🏠<br>Todo</button><button data-jump="Asfalto">🏃<br>Running</button><button data-jump="Trail">⛰️<br>Trail</button><button data-jump="Duatlón">🚴<br>Duatlón</button><button data-jump="CrossFit">🏋️<br>CrossFit</button><button data-jump="HYROX">⚡<br>HYROX</button></nav>
-<script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import {getFirestore,collection,getDocs} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-const firebaseConfig={apiKey:"AIzaSyDST_KCpKKZuQpThDcaA2DiTs7RCIQp30A",authDomain:"murcia-run.firebaseapp.com",projectId:"murcia-run",storageBucket:"murcia-run.firebasestorage.app",messagingSenderId:"267199826075",appId:"1:267199826075:web:3c6bcb6cdc93f656ac9e3e"};
-const MODOS=["Todos","Asfalto","Campo a través","Trail","Triatlón","Duatlón","Acuatlón","Natación","Atletismo","Ciclismo","CrossFit","HYROX","Híbrida"];
-const ICONOS={Asfalto:"🏃","Campo a través":"🌳",Trail:"⛰️","Triatlón":"🏊","Duatlón":"🚴","Acuatlón":"🌊",Natación:"🏊‍♀️",Atletismo:"🏟️",Ciclismo:"🚵",CrossFit:"🏋️",HYROX:"🏃‍♀️","Híbrida":"⚡"};
-const TITULOS={Todos:"Todas las pruebas",Asfalto:"Running y carreras","Campo a través":"Campo a través",Trail:"Trail y montaña","Triatlón":"Triatlón",Duatlón:"Duatlón",Acuatlón:"Acuatlón",Atletismo:"Atletismo",Ciclismo:"Ciclismo",Natación:"Natación y aguas abiertas",CrossFit:"CrossFit y crosstraining",HYROX:"Competiciones HYROX","Híbrida":"Carreras híbridas"};
-const NO_EVENTO=["inscribirse","register now","our sport is hyrox","ours sport is hyrox","hyrox is our sport","official hyrox partner","the home of hyrox","find your next event","discover our events","book now","buy tickets","ver todos los eventos","más eventos","mas eventos","ticket de soporte","ticket","soporte","support","organizador","organizadores","privacy","privacidad","proteccion de datos","politica de privacidad","aviso legal","cookies","contacto","quienes somos","about us","inicio","home","login","registro","calendario deportivo","calendario de carreras","inscribete","inscripcion","lista de espera","resultados","clasificaciones","ranking","servicios","blog","noticias","reglamento","normativa","federacion","escuelas","directo","terminos y condiciones","terms and conditions","terms conditions","rulebook","rulebooks","bases legales","politica de cookies","competicion federada oficial"];
-let allEvents=[],modeFilter="Todos",pageCategory="Todos",currentPage=1;const PAGE_SIZE=9;
-function norm(v){return String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
-function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function safeUrl(v){try{const u=new URL(String(v||""));return ["https:","http:"].includes(u.protocol)?esc(u.href):""}catch(_){return ""}}
-function validEvent(e){const name=String(e?.nombre||"").replace(/\s+/g," ").trim(),n=norm(name),url=norm(e?.url_inscripcion||e?.url);const generic=["inscribirse","inscribete","registro","register","our sport is hyrox","hyrox is our sport","official hyrox partner","eventos","calendario","terms and conditions","rulebook"];return name.length>=6&&name.length<=180&&!generic.some(x=>n===norm(x)||n.includes(norm(x)))&&!NO_EVENTO.some(x=>n.includes(norm(x)))&&!/(^| )(terminos|terms|rulebook|rulebooks)( |$)/.test(url)&&!!safeUrl(e?.url_inscripcion||e?.url)}
-function parseDate(e){const n=Number(e?.orden);if(Number.isFinite(n)&&n>0&&n<400000)return n;const m=String(e?.fecha||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?Math.floor(Date.UTC(+m[3],+m[2]-1,+m[1])/86400000):999999}
-function deduplicateEvents(events){const chosen=new Map();for(const e of events){const key=[norm(e.nombre),parseDate(e),norm(eventCity(e)),norm(getModality(e))].join("|");const previous=chosen.get(key);if(!previous){chosen.set(key,e);continue}const score=x=>{const updated=Date.parse(x.actualizado_el||"")||0;const url=String(x.url_inscripcion||x.url||"");const detail=!/inscripcion|inscrib|register/i.test(url)?1:0;const city=eventCity(x)!=="Ciudad por confirmar"?1:0;return updated/1e13+detail*0.01+city*0.001};if(score(e)>score(previous))chosen.set(key,e)}return [...chosen.values()]}
-function today(){const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000)}
-function dateParts(e){const m=String(e?.fecha||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(!m)return{day:"—",month:"POR CONFIRMAR",full:e?.fecha||"Fecha por confirmar"};const d=new Date(+m[3],+m[2]-1,+m[1]);return{day:String(+m[1]).padStart(2,"0"),month:d.toLocaleDateString("es-ES",{month:"short"}).replace(".","").toUpperCase(),full:d.toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"})}}
-function icon(m){return ICONOS[m]||"🏅"}
-function getModality(e){const text=norm([e.nombre,e.modalidad,e.categoria,e.tipo,e.descripcion].join(" ")),words=text.split(" ");if(text.includes("duatlon"))return "Duatlón";if(text.includes("campo a traves")||text.includes("cross country")||words.includes("cross"))return "Campo a través";if(text.includes("hyrox")||text.includes("hyroxx"))return "HYROX";if(text.includes("trail")||text.includes("montana")||text.includes("cxm"))return "Trail";if(text.includes("triatlon"))return "Triatlón";if(text.includes("duatlon"))return "Duatlón";if(text.includes("acuatlon"))return "Acuatlón";if(text.includes("crossfit")||text.includes("crosstraining")||text.includes("throwdown")||text.includes("wod"))return "CrossFit";return e.modalidad||"Otros"}
-function populateFilters(){const mun=document.getElementById("municipio-select"),src=document.getElementById("fuente-select"),sm=mun.value||"Todos",ss=src.value||"Todos";const municipalities=[...new Set(allEvents.map(eventCity).filter(x=>x!=="Ciudad por confirmar"))].sort((a,b)=>a.localeCompare(b,"es")),sources=[...new Set(allEvents.map(e=>e.fuente).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));mun.innerHTML='<option value="Todos">Todas las sedes</option>'+municipalities.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");src.innerHTML='<option value="Todos">Todas las fuentes</option>'+sources.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");if(municipalities.includes(sm))mun.value=sm;if(sources.includes(ss))src.value=ss;const modes=[...new Set(allEvents.map(getModality))].sort((a,b)=>a.localeCompare(b,"es")),visible=MODOS.filter(m=>m==="Todos"||modes.includes(m));if(modes.some(m=>!MODOS.includes(m)))visible.push("Otros");const selector=document.getElementById("modalidad-selector"),selected=visible.includes(modeFilter)?modeFilter:"Todos";selector.innerHTML=visible.map(m=>'<option value="'+esc(m)+'">'+(m==="Todos"?"Todas las modalidades":esc(m))+"</option>").join("");selector.value=selected;modeFilter=selected;selector.onchange=()=>{modeFilter=selector.value;currentPage=1;render()}}
-function updateStats(){document.getElementById("stat-total").textContent=allEvents.length;document.getElementById("stat-municipios").textContent=new Set(allEvents.map(eventCity).filter(x=>x!=="Ciudad por confirmar")).size;document.getElementById("stat-modalidades").textContent=new Set(allEvents.map(getModality).filter(Boolean)).size;document.getElementById("hero-events").textContent=allEvents.length}
-const MUNICIPIOS_UI=[["san pedro del pinatar","San Pedro del Pinatar"],["caravaca de la cruz","Caravaca de la Cruz"],["las torres de cotillas","Las Torres de Cotillas"],["alhama de murcia","Alhama de Murcia"],["molina de segura","Molina de Segura"],["puerto de mazarron","Mazarrón"],["puerto mazarron","Mazarrón"],["puerto de cartagena","Cartagena"],["torre pacheco","Torre-Pacheco"],["los alcazares","Los Alcázares"],["fuente alamo","Fuente Álamo"],["puerto lumbreras","Puerto Lumbreras"],["san javier","San Javier"],["san pedro","San Pedro del Pinatar"],["santo angel","Murcia"],["guadalupe","Murcia"],["torreguil","Murcia"],["el algar","Cartagena"],["cabo de palos","Cartagena"],["la manga","Cartagena"],["cartagena","Cartagena"],["mazarron","Mazarrón"],["aguilas","Águilas"],["lorca","Lorca"],["murcia","Murcia"],["alcantarilla","Alcantarilla"],["cieza","Cieza"],["yecla","Yecla"],["jumilla","Jumilla"],["totana","Totana"],["archena","Archena"],["mula","Mula"],["santomera","Santomera"],["ceuti","Ceutí"],["bullas","Bullas"],["beniel","Beniel"],["calasparra","Calasparra"],["fortuna","Fortuna"],["moratalla","Moratalla"],["blanca","Blanca"],["librilla","Librilla"],["pliego","Pliego"],["ricote","Ricote"],["ojos","Ojós"],["ulea","Ulea"],["alguazas","Alguazas"],["lorqui","Lorquí"],["abanilla","Abanilla"],["albudeite","Albudeite"],["aledo","Aledo"],["el palmar","Murcia"],["calabardina","Águilas"],["los arejos","Águilas"],["portman","Portmán"],["roldan","Torre-Pacheco"],["sucina","Murcia"],["la alberca","Murcia"],["sangonera","Murcia"],["el alamillo","Mazarrón"],["ojos","Ojós"],["el buitre","Moratalla"]];
-function eventCity(e){const bad=["","lugar por confirmar","ciudad por confirmar","region de murcia","murcia region","por confirmar","a designar","sede por determinar"];const name=norm(e?.nombre);if(name.includes("sendero azul")&&name.includes("alamillo"))return "Mazarrón";for(const value of [e?.lugar,e?.ciudad,e?.municipio]){const v=String(value||"").trim(),n=norm(v);if(!v||bad.includes(n))continue;if(n.includes("puerto de mazarron")||n.includes("puerto mazarron")||n==="playa del alamillo"||n==="el alamillo"||n.includes("mazarron"))return "Mazarrón";if(n==="calabardina"||n==="los arejos"||n==="cuesta de gos"||n==="cope")return "Águilas";if(n==="cabo de palos"||n==="la manga"||n==="el algar"||n==="pozo estrecho")return "Cartagena";return v}return "Ciudad por confirmar"}
-function card(e,posterOwners){const d=dateParts(e),m=String(getModality(e)||"Deporte"),im=posterOwners.has(e)?safeUrl(e.imagen):"",url=safeUrl(e.url_inscripcion||e.url)||"#",name=esc(e.nombre||"Prueba deportiva"),city=esc(eventCity(e)),source=esc(e.fuente||"MurciaRun"),poster=im?'<img src="'+im+'" alt="Cartel de '+name+'" loading="lazy" onerror="this.remove()">':"";return '<article class="event-card"><div class="poster"><div class="fallback"><b>'+icon(m)+'</b><span>'+esc(m)+'</span></div>'+poster+'<div class="poster-shade"><span class="tag">'+esc(m)+'</span><span class="tag">'+source+'</span></div><div class="date"><b>'+esc(d.day)+'</b><small>'+esc(d.month)+'</small></div></div><div class="card-body"><div class="location">⌖ '+city+'</div><h3 class="card-title">'+name+'</h3><div class="meta">'+esc(d.full)+' · '+source+'</div><div class="card-actions"><span>'+icon(m)+' '+esc(m)+'</span><a class="card-link" href="'+url+'" target="_blank" rel="noopener noreferrer">Ver prueba ↗</a></div></div></article>'}
-function render(){const posterOwners=new WeakSet(),usedPosterKeys=new Set();[...allEvents].sort((a,b)=>parseDate(a)-parseDate(b)).forEach(e=>{const raw=safeUrl(e.imagen);if(!raw)return;let key=raw;try{const u=new URL(raw);key=(u.origin+u.pathname).toLowerCase()}catch(_){}if(!usedPosterKeys.has(key)){usedPosterKeys.add(key);posterOwners.add(e)}});const q=norm(document.getElementById("search-input").value),mun=document.getElementById("municipio-select").value,src=document.getElementById("fuente-select").value,filtered=allEvents.filter(e=>{const modality=getModality(e);if(pageCategory!=="Todos"&&modality!==pageCategory)return false;if(modeFilter!=="Todos"&&modality!==modeFilter)return false;if(mun!=="Todos"&&eventCity(e)!==mun)return false;if(src!=="Todos"&&e.fuente!==src)return false;if(q&&!norm([e.nombre,eventCity(e),e.fuente,modality].join(" ")).includes(q))return false;const n=parseDate(e);return n===999999||n>=today()}).sort((a,b)=>parseDate(a)-parseDate(b));const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE));currentPage=Math.min(currentPage,pages);const items=filtered.slice((currentPage-1)*PAGE_SIZE,currentPage*PAGE_SIZE);document.getElementById("section-title").textContent=TITULOS[pageCategory]||pageCategory;document.getElementById("results-count").textContent="Mostrando "+items.length+" de "+filtered.length+" pruebas · Página "+currentPage+"/"+pages;document.getElementById("events-grid").innerHTML=items.length?items.map(e=>card(e,posterOwners)).join(""):'<div class="empty">🧭<b>No hay pruebas en esta sección</b>Prueba otra búsqueda o consulta las fuentes oficiales.</div>';const pager=document.getElementById("pagination");pager.innerHTML=pages>1?'<button class="page-btn" data-p="prev" '+(currentPage===1?"disabled":"")+'>‹</button>'+Array.from({length:pages},(_,i)=>'<button class="page-btn '+(currentPage===i+1?"active":"")+'" data-p="'+(i+1)+'">'+(i+1)+'</button>').join("")+'<button class="page-btn" data-p="next" '+(currentPage===pages?"disabled":"")+'>›</button>':"";pager.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{currentPage=b.dataset.p==="prev"?currentPage-1:b.dataset.p==="next"?currentPage+1:Number(b.dataset.p);render();document.getElementById("eventos").scrollIntoView({behavior:"smooth",block:"start"})}))}
-function setup(){document.querySelectorAll(".page-tab").forEach(b=>b.addEventListener("click",()=>{pageCategory=b.dataset.category;modeFilter="Todos";currentPage=1;document.querySelectorAll(".page-tab").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".mobile-dock button").forEach(x=>x.classList.toggle("active",x.dataset.jump===pageCategory));populateFilters();render()}));document.getElementById("search-input").addEventListener("input",()=>{currentPage=1;render()});document.getElementById("municipio-select").addEventListener("change",()=>{currentPage=1;render()});document.getElementById("fuente-select").addEventListener("change",()=>{currentPage=1;render()});document.getElementById("reset-filters").addEventListener("click",()=>{document.getElementById("search-input").value="";document.getElementById("municipio-select").value="Todos";document.getElementById("fuente-select").value="Todos";modeFilter="Todos";pageCategory="Todos";currentPage=1;document.querySelectorAll(".page-tab").forEach((x,i)=>x.classList.toggle("active",i===0));populateFilters();render()});document.querySelectorAll(".mobile-dock button").forEach(b=>b.addEventListener("click",()=>{const tab=document.querySelector('.page-tab[data-category="'+b.dataset.jump+'"]');if(tab)tab.click()}))}
-async function init(){const status=document.getElementById("connection-status");try{const app=initializeApp(firebaseConfig),db=getFirestore(app),snap=await getDocs(collection(db,"carreras")),raw=[];snap.forEach(d=>raw.push(d.data()));allEvents=deduplicateEvents(raw.filter(validEvent).filter(e=>{const n=parseDate(e);return n===999999||n>=today()}));status.textContent="Conectado · Firestore";document.getElementById("last-updated").textContent="Calendario actualizado desde Firebase"}catch(err){console.error("Firestore:",err);status.textContent="No se ha podido conectar con Firebase";document.getElementById("last-updated").textContent="No se han podido cargar los eventos";allEvents=[];document.getElementById("events-grid").innerHTML='<div class="empty">⚠️<b>Calendario no disponible</b>Comprueba la conexión a Firebase.</div>'}populateFilters();updateStats();render();setup()}
-init();if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(e=>console.warn("Service worker:",e)));
-</script></body></html>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-inner">
+        <a class="brand" href="#inicio" aria-label="MurciaRun, ir al inicio" data-nav="home">
+          <span class="brand-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <path d="M19 54h27M23 54V43h19v11M25 43V31h15v12M28 31V22h9v9M30 22V16h5v6M32.5 9v7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M27.5 39v-4a5 5 0 0 1 10 0v4M29 27h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M10 57c9-5 17-5 25-1s15 4 20-1" stroke="#E7A16F" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="48" cy="14" r="5" fill="#E7A16F"/>
+</svg></span>
+          <span><span class="brand-name">Murcia<span>Run</span></span><span class="brand-caption">Competiciones · Región de Murcia</span></span>
+        </a>
+        <nav class="desktop-nav" aria-label="Navegación principal">
+          <button class="nav-button active" data-nav="home">Inicio</button>
+          <button class="nav-button" data-nav="events">Eventos</button>
+          <button class="nav-button" data-nav="calendar">Calendario</button>
+          <button class="nav-button" data-nav="favorites">Favoritos</button>
+        </nav>
+        <div class="header-actions">
+          <button class="button-primary" data-nav="submit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg> Proponer evento</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="mainContent">
+      <!-- VISTA INICIO -->
+      <section class="view active" id="view-home" aria-labelledby="homeTitle">
+        <div class="hero">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-dot"></span> Región de Murcia · Calendario deportivo</div>
+            <h1 id="homeTitle">La Región de Murcia,<br><em>a golpe de dorsal.</em></h1>
+            <p>El calendario que reúne las carreras y competiciones que mueven la Región. Encuentra tu próxima salida y guarda los retos que te inspiran.</p>
+            <div class="hero-actions">
+              <button class="button-primary" data-nav="events">Explorar eventos <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+              <button class="button-quiet" data-nav="calendar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg> Ver calendario</button>
+            </div>
+          </div>
+          <div class="hero-visual">
+            <svg class="hero-landscape" viewBox="0 0 540 340" fill="none" role="img" aria-label="Ilustración de la torre de la Catedral de Murcia junto al río Segura">
+              <circle cx="414" cy="88" r="54" fill="#E7A16F" opacity=".72"/>
+              <path d="M0 269c76-31 131-34 196-7 61 26 114 22 168-5 70-34 111-29 176-4v87H0v-71Z" fill="#D8E4D5"/>
+              <path d="M0 294c82-28 145-29 212-5 62 23 123 18 187-9 51-22 94-24 141-12" stroke="#8EA58C" stroke-width="2" opacity=".75"/>
+              <path d="M215 267V166h16v-34h14v-24h19V82h13v26h18v24h14v34h15v101H215Z" fill="#607A68"/>
+              <path d="M252 82h32l-4-14h-24l-4 14Z" fill="#607A68"/>
+              <path d="M260 68h16V52h-16v16Z" fill="#607A68"/>
+              <path d="M267 40v12" stroke="#607A68" stroke-width="3" stroke-linecap="round"/>
+              <path d="M253 155v-17a15 15 0 0 1 30 0v17M247 198v-16a15 15 0 0 1 30 0v16M281 198v-16a15 15 0 0 1 30 0v16" stroke="#F5F4EE" stroke-width="4" stroke-linecap="round"/>
+              <path d="M236 166h70M230 209h84M222 252h100" stroke="#F5F4EE" stroke-width="3" opacity=".7"/>
+              <path d="M23 304c72-31 120-29 178-7 77 29 136 26 202-5 45-21 78-23 116-10" stroke="#E7A16F" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 12"/>
+              <path d="M360 242c24-13 42-13 64-3 24 11 46 12 68 2" stroke="#8EA58C" stroke-width="2" opacity=".7"/>
+            </svg>
+            <div class="hero-feature" id="homeFeature" aria-live="polite"></div>
+            <span class="hero-visual-label">MURCIA · DEPORTE · COMUNIDAD</span>
+          </div>
+        </div>
+
+        <div class="stats-grid" aria-label="Estadísticas del calendario">
+          <div class="stat-card"><span class="stat-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg></span><span><strong class="stat-value" id="statTotal">—</strong><span class="stat-label">Eventos en agenda</span></span></div>
+          <div class="stat-card"><span class="stat-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg></span><span><strong class="stat-value" id="statUpcoming">—</strong><span class="stat-label">Próximos eventos</span></span></div>
+          <div class="stat-card"><span class="stat-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></span><span><strong class="stat-value" id="statCategories">—</strong><span class="stat-label">Disciplinas</span></span></div>
+        </div>
+
+        <div class="section-heading">
+          <div><p class="section-kicker">En el horizonte</p><h2>Próximas citas</h2></div>
+          <button class="text-link" data-nav="events">Ver todos los eventos <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="event-grid" id="homeUpcoming"></div>
+      </section>
+
+      <!-- VISTA EVENTOS -->
+      <section class="view" id="view-events" aria-labelledby="eventsTitle">
+        <div class="page-intro">
+          <div><p class="section-kicker">Encuentra tu siguiente desafío</p><h1 class="page-title" id="eventsTitle">Todos los eventos</h1><p>Busca por nombre, localidad o disciplina y descubre competiciones por toda la Región de Murcia.</p></div>
+          <span class="demo-label"><span>●</span> Datos revisados · 16/11/2026</span>
+        </div>
+        <nav class="activity-tabs" aria-label="Secciones principales">
+          <button class="activity-tab active" type="button" data-activity-filter="all" aria-pressed="true">Todas</button>
+          <button class="activity-tab" type="button" data-activity-filter="carreras" aria-pressed="false">Carreras</button>
+          <button class="activity-tab" type="button" data-activity-filter="trail" aria-pressed="false">Trail</button>
+          <button class="activity-tab" type="button" data-activity-filter="senderismo" aria-pressed="false">Senderismo</button>
+        </nav>
+        <div class="filters-panel" role="search">
+          <div class="field-wrap search-field"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input class="field-control with-icon" type="search" id="searchInput" placeholder="Buscar evento o localidad…" aria-label="Buscar evento o localidad"></div>
+          <select class="field-control" id="categoryFilter" aria-label="Filtrar por disciplina"><option value="all">Todas las disciplinas</option></select>
+          <select class="field-control" id="sortFilter" aria-label="Ordenar eventos"><option value="date">Fecha: más próxima</option><option value="date-desc">Fecha: más lejana</option><option value="name">Nombre: A–Z</option></select>
+        </div>
+        <div class="filter-meta"><span class="result-count" id="resultCount" aria-live="polite"></span><button class="clear-filters" id="clearFilters">Limpiar filtros</button></div>
+        <div class="event-grid" id="eventsGrid"></div>
+      </section>
+
+      <!-- VISTA CALENDARIO -->
+      <section class="view" id="view-calendar" aria-labelledby="calendarTitle">
+        <div class="page-intro"><div><p class="section-kicker">Planifica la temporada</p><h1 class="page-title" id="calendarTitle">Calendario</h1><p>Consulta las fechas y selecciona un día para ver las competiciones programadas.</p></div><span class="demo-label">Fechas publicadas</span></div>
+        <div class="calendar-layout">
+          <div class="calendar-panel">
+            <div class="calendar-top"><strong class="calendar-month" id="calendarMonth">—</strong><div class="calendar-controls"><button class="calendar-today" id="calendarToday">Hoy</button><button class="icon-button" id="calendarPrev" aria-label="Mes anterior"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><button class="icon-button" id="calendarNext" aria-label="Mes siguiente"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button></div></div>
+            <div class="calendar-grid" id="calendarGrid" role="grid" aria-label="Calendario mensual"></div>
+          </div>
+          <aside class="calendar-agenda" aria-live="polite"><h3 class="agenda-heading" id="agendaHeading">Eventos del día</h3><p class="agenda-date" id="agendaDate">Selecciona una fecha</p><div id="agendaEvents"></div></aside>
+        </div>
+      </section>
+
+      <!-- VISTA FAVORITOS -->
+      <section class="view" id="view-favorites" aria-labelledby="favoritesTitle">
+        <div class="page-intro"><div><p class="section-kicker">Tu selección personal</p><h1 class="page-title" id="favoritesTitle">Mis favoritos</h1><p class="favorites-note">Guarda aquí las competiciones que no quieres perderte. Se almacenan en este dispositivo.</p></div></div>
+        <div class="event-grid" id="favoritesGrid"></div>
+      </section>
+
+      <!-- VISTA PROPONER EVENTO -->
+      <section class="view" id="view-submit" aria-labelledby="submitTitle">
+        <div class="page-intro"><div><p class="section-kicker">La comunidad suma</p><h1 class="page-title" id="submitTitle">Propón un evento</h1><p>¿Organizas una competición o conoces una que debería aparecer? Envíanos sus datos.</p></div><span class="demo-label">Propuesta local · sin envío</span></div>
+        <div class="form-layout">
+          <div class="form-card">
+            <h2>Datos de la competición</h2><p class="form-subtitle">Los campos marcados son obligatorios.</p>
+            <form id="eventForm">
+              <div class="form-grid">
+                <div class="form-field full"><label for="eventName">Nombre del evento *</label><input id="eventName" name="eventName" required maxlength="90" placeholder="Ej. Carrera Popular de Primavera"></div>
+                <div class="form-field"><label for="eventDate">Fecha *</label><input id="eventDate" name="eventDate" type="date" required></div>
+                <div class="form-field"><label for="eventCity">Localidad *</label><input id="eventCity" name="eventCity" required maxlength="60" placeholder="Ej. Murcia"></div>
+                <div class="form-field"><label for="eventCategory">Disciplina *</label><select id="eventCategory" name="eventCategory" required></select></div>
+                <div class="form-field"><label for="contactEmail">Email de contacto *</label><input id="contactEmail" name="contactEmail" type="email" required maxlength="120" placeholder="nombre@organizacion.es"></div>
+                <div class="form-field full"><label for="eventDescription">Descripción *</label><textarea id="eventDescription" name="eventDescription" required maxlength="700" placeholder="Cuéntanos la distancia, el recorrido, horarios u otros detalles importantes…"></textarea></div>
+                <div class="form-field"><label for="eventUrl">Enlace de inscripción o información (opcional)</label><input id="eventUrl" name="eventUrl" type="url" placeholder="https://"></div>
+                <div class="form-field"><label for="eventPoster">Enlace al cartel (opcional)</label><input id="eventPoster" name="eventPoster" type="url" placeholder="https://…/cartel.jpg"></div>
+              </div>
+              <div class="form-actions"><span class="form-hint">Prototipo: la propuesta se guarda únicamente en este navegador. No se envía a un servidor.</span><button class="button-primary" type="submit">Enviar propuesta <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button></div>
+            </form>
+          </div>
+          <aside class="form-aside"><div class="aside-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></div><h3>El deporte lo hacemos entre todos.</h3><p>MurciaRun quiere reunir en un solo lugar las pruebas deportivas de la Región. Tu aportación ayuda a que más deportistas encuentren su próximo reto.</p><div class="aside-divider"></div><div class="aside-list"><span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 12 4 4L19 6"/></svg> Incluye datos correctos y actualizados.</span><span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 12 4 4L19 6"/></svg> Añade un enlace oficial si está disponible.</span><span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 12 4 4L19 6"/></svg> Las propuestas deberán verificarse antes de publicarse.</span></div></aside>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer"><span>© <span id="yearNow"></span> MurciaRun · Deporte en movimiento</span><span>Calendario no oficial · Datos revisados el 16/11/2026 · Confirma cambios con cada organización</span></footer>
+
+    <nav class="bottom-nav" aria-label="Navegación inferior">
+      <button class="active" data-nav="home" aria-label="Inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1Z"/></svg><span>Inicio</span></button>
+      <button data-nav="events" aria-label="Eventos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Eventos</span></button>
+      <button data-nav="calendar" aria-label="Calendario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/></svg><span>Calendario</span></button>
+      <button data-nav="favorites" aria-label="Favoritos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg><span>Favoritos</span></button>
+      <button data-nav="submit" aria-label="Proponer evento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Proponer</span></button>
+    </nav>
+  </div>
+
+  <dialog id="eventDialog" aria-labelledby="dialogTitle"><div class="dialog-content" id="dialogContent"></div></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    'use strict';
+
+    // La fuente de datos única es Firestore, actualizado cada día desde GitHub Actions.
+    const firebaseConfig = {
+      apiKey: "AIzaSyDST_KCpKKZuQpThDcaA2DiTs7RCIQp30A",
+      authDomain: "murcia-run.firebaseapp.com",
+      projectId: "murcia-run",
+      storageBucket: "murcia-run.firebasestorage.app",
+      messagingSenderId: "267199826075",
+      appId: "1:267199826075:web:3c6bcb6cdc93f656ac9e3e"
+    };
+    const ALLOWED_SOURCES = new Set(['alcanza tu meta', 'asuspuestos', 'cruzando la meta', 'dorsal21']);
+
+    /* ---------------------------------------------------------
+       Calendario recopilado de fuentes públicas consultadas el
+       16/11/2026. Es una captura editorial, no una sincronización
+       automática; confirma siempre cada prueba en su ficha oficial.
+       --------------------------------------------------------- */
+    let EVENTS = [];
+
+    const CATEGORIES = {
+      running:   { label: 'Running', icon: '🏃', color: '#eaf2e0' },
+      trail:     { label: 'Trail', icon: '⛰️', color: '#e9f1e5' },
+      senderismo:{ label: 'Senderismo y marchas', icon: '🥾', color: '#edf1e5' },
+      cross:     { label: 'Campo a través', icon: '🌿', color: '#edf1df' },
+      triathlon: { label: 'Triatlón', icon: '🏊', color: '#e5f1f8' },
+      duathlon:  { label: 'Duatlón', icon: '🚴', color: '#f8eee3' },
+      hyrox:     { label: 'Hyrox', icon: '⚡', color: '#f1eafb' },
+      crossfit:  { label: 'CrossFit', icon: '🏋️', color: '#faeaf0' },
+      aquathlon: { label: 'Acuatlón', icon: '🏊', color: '#e5f1f8' },
+      road_cycling: { label: 'Ciclismo de carretera', icon: '🚴', color: '#f8eee3' },
+      mtb: { label: 'MTB', icon: '🚵', color: '#e9f1e5' }
+    };
+
+    const STORAGE_KEYS = { favorites: 'murciarun_favorites_v1', proposals: 'murciarun_proposals_v1' };
+    const state = {
+      view: 'home',
+      search: '',
+      category: 'all',
+      sort: 'date',
+      favorites: loadStoredArray(STORAGE_KEYS.favorites),
+      calendarDate: getInitialCalendarDate(),
+      selectedDay: null
+    };
+
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+    // Recupera arrays de localStorage con tolerancia a datos corruptos o modo privado.
+    function loadStoredArray(key) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(value) ? value : [];
+      } catch (error) {
+        console.warn('No se pudo leer el almacenamiento local:', error);
+        return [];
+      }
+    }
+    function saveStored(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+      catch (error) { console.warn('No se pudo guardar en el almacenamiento local:', error); return false; }
+    }
+    function getInitialCalendarDate() {
+      const future = EVENTS.filter(event => parseDate(event.date) >= startOfToday()).sort((a,b) => a.date.localeCompare(b.date))[0];
+      const reference = future ? parseDate(future.date) : new Date();
+      return new Date(reference.getFullYear(), reference.getMonth(), 1);
+    }
+    function parseDate(iso) { return new Date(`${iso}T12:00:00`); }
+    function startOfToday() { const now = new Date(); return new Date(now.getFullYear(), now.getMonth(), now.getDate()); }
+    function dateLabel(iso, options = { day: 'numeric', month: 'short', year: 'numeric' }) {
+      return new Intl.DateTimeFormat('es-ES', options).format(parseDate(iso));
+    }
+    function escapeHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+    }
+    function categoryInfo(key) { return CATEGORIES[key] || { label: 'Deporte', icon: '🏅', color: '#eef2ed' }; }
+    function categoryPill(key) {
+      const info = categoryInfo(key);
+      return `<span class="category-pill" style="background:${info.color}"><span class="category-icon">${info.icon}</span>${escapeHTML(info.label)}</span>`;
+    }
+    function isUpcoming(event) { return parseDate(event.date) >= startOfToday(); }
+    function sortedEvents(items, mode = 'date') {
+      const list = [...items];
+      if (mode === 'date-desc') return list.sort((a,b) => b.date.localeCompare(a.date));
+      if (mode === 'name') return list.sort((a,b) => a.name.localeCompare(b.name, 'es'));
+      return list.sort((a,b) => a.date.localeCompare(b.date));
+    }
+    function showToast(message) {
+      const toast = $('#toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+    // Prepara el cartel real, si existe; de lo contrario muestra el icono de la disciplina.
+    // Los enlaces de cartel solo se pintan si son HTTP/HTTPS y cada imagen tiene fallback.
+    function eventPoster(event) {
+      const info = categoryInfo(event.category);
+      const posterUrl = safeHttpUrl(event.poster || '');
+      const posterPalette = {
+        running: ['#e9eee3', '#d8e3d4', '#365943'],
+        trail: ['#e7ece5', '#cfdccf', '#3e5d48'],
+        cross: ['#edf0e1', '#dfe5c9', '#55633b'],
+        triathlon: ['#e5edf0', '#d2e2e6', '#365b68'],
+        duathlon: ['#f2eae0', '#e8d8c5', '#76563c'],
+        hyrox: ['#eee9ed', '#dfd3e1', '#694d69'],
+        crossfit: ['#f2e8e5', '#ead4ce', '#784e45']
+      }[event.category] || ['#edf0e9', '#dce4d8', '#405b46'];
+      const style = `--poster-bg:${posterPalette[0]};--poster-bg-deep:${posterPalette[1]};--poster-ink:${posterPalette[2]}`;
+      return `<div class="event-poster ${posterUrl ? 'has-poster' : ''}" style="${style}" role="img" aria-label="${posterUrl ? `Cartel de ${escapeHTML(event.name)}` : `Cartel no disponible para ${escapeHTML(event.name)}; icono de ${escapeHTML(info.label)}`}" >
+        ${posterUrl ? `<img class="event-poster-image" src="${escapeHTML(posterUrl)}" alt="Cartel de ${escapeHTML(event.name)}" loading="lazy" onerror="this.hidden=true;this.parentElement.classList.remove('has-poster')">` : ''}
+        <div class="poster-fallback">
+          <span class="poster-watermark" aria-hidden="true">${info.icon}</span>
+          <div class="poster-center"><span class="poster-wordmark">MURCIARUN</span><span class="poster-symbol" aria-hidden="true">${info.icon}</span><span class="poster-caption">Cartel no facilitado</span></div>
+        </div>
+      </div>`;
+    }
+
+    // Tarjeta reutilizable para inicio, listado y favoritos.
+    function eventCard(event) {
+      const favorite = state.favorites.includes(event.id);
+      return `<article class="event-card">
+        <div class="event-card-media">${eventPoster(event)}
+          <div class="event-card-tools"><button class="favorite-button ${favorite ? 'is-favorite' : ''}" data-favorite="${escapeHTML(event.id)}" aria-label="${favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}" aria-pressed="${favorite}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="${favorite ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>
+          </button></div>
+        </div>
+        <div class="event-card-body">
+          <div class="event-card-kicker">${categoryPill(event.category)}</div>
+          <h3>${escapeHTML(event.name)}</h3>
+          <div class="event-detail-line"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>${dateLabel(event.date)}${event.time ? ` · ${escapeHTML(event.time)} h` : ''}</div>
+          <div class="event-detail-line"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>${escapeHTML(event.city)}</div>
+          <div class="event-card-footer"><span class="event-date-label">${isUpcoming(event) ? 'Próximamente' : 'Fecha pasada'}</span><button class="more-button" data-details="${escapeHTML(event.id)}">Más información <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+        </div>
+      </article>`;
+    }
+    function emptyState(title, message, buttonText = '', action = '') {
+      return `<div class="empty-state"><span class="empty-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span><h3>${escapeHTML(title)}</h3><p>${escapeHTML(message)}</p>${buttonText ? `<button class="button-quiet" style="margin-top:15px" data-nav="${escapeHTML(action)}">${escapeHTML(buttonText)}</button>` : ''}</div>`;
+    }
+
+    // Navegación SPA: cambia de sección sin recargar la página.
+    function navigate(view) {
+      const knownViews = ['home', 'events', 'calendar', 'favorites', 'submit'];
+      if (!knownViews.includes(view)) view = 'home';
+      state.view = view;
+      $$('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`));
+      $$('[data-nav]').forEach(button => {
+        const active = button.dataset.nav === view;
+        button.classList.toggle('active', active && (button.classList.contains('nav-button') || button.closest('.bottom-nav')));
+        if (button.matches('.bottom-nav button')) button.setAttribute('aria-current', active ? 'page' : 'false');
+      });
+      if (view === 'events') renderEvents();
+      if (view === 'favorites') renderFavorites();
+      if (view === 'calendar') renderCalendar();
+      if (view === 'submit') $('#eventName').focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (history.replaceState) history.replaceState(null, '', `#${view === 'home' ? 'inicio' : view}`);
+    }
+
+    function renderHome() {
+      const upcoming = sortedEvents(EVENTS.filter(isUpcoming));
+      $('#statTotal').textContent = EVENTS.length;
+      $('#statUpcoming').textContent = upcoming.length;
+      $('#statCategories').textContent = new Set(EVENTS.map(event => event.category)).size;
+      const next = upcoming[0];
+      if (next) {
+        const date = parseDate(next.date);
+        $('#homeFeature').innerHTML = `<div class="feature-card"><div class="feature-top"><span>Tu próxima cita</span><span class="feature-tag">${escapeHTML(categoryInfo(next.category).label)}</span></div><div class="feature-date"><div class="date-tile"><strong>${date.getDate()}</strong><span>${new Intl.DateTimeFormat('es-ES',{month:'short'}).format(date).replace('.','')}</span></div><div><div class="feature-event-title">${escapeHTML(next.name)}</div><div class="feature-meta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>${escapeHTML(next.city)}</div></div></div><button class="feature-link" data-details="${escapeHTML(next.id)}">Descubrir la prueba <span aria-hidden="true">→</span></button></div>`;
+      } else {
+        $('#homeFeature').innerHTML = '<div class="feature-card"><div class="feature-top">Temporada</div><div class="feature-event-title" style="margin-top:20px">Prepara tu próximo reto</div><p style="font-size:12px;color:#7d897f">Pronto habrá nuevas citas en el calendario.</p></div>';
+      }
+      $('#homeUpcoming').innerHTML = upcoming.length ? upcoming.slice(0, 3).map(eventCard).join('') : emptyState('No hay próximos eventos', 'Vuelve pronto para descubrir nuevas competiciones.');
+    }
+
+    function renderEvents() {
+      const query = state.search.trim().toLocaleLowerCase('es');
+      let items = EVENTS.filter(event => {
+        const matchesQuery = !query || `${event.name} ${event.city} ${event.description}`.toLocaleLowerCase('es').includes(query);
+        const matchesCategory = state.category === 'all' ||
+          (state.category === 'carreras' && ['running', 'cross'].includes(event.category)) ||
+          (state.category === 'trail' && event.category === 'trail') ||
+          (state.category === 'senderismo' && (event.category === 'senderismo' || (event.activities || []).includes('senderismo'))) ||
+          event.category === state.category;
+        return matchesQuery && matchesCategory;
+      });
+      items = sortedEvents(items, state.sort);
+      $('#resultCount').innerHTML = `Mostrando <strong>${items.length}</strong> de <strong>${EVENTS.length}</strong> eventos`;
+      $('#eventsGrid').innerHTML = items.length ? items.map(eventCard).join('') : emptyState('No encontramos eventos', 'Prueba con otra búsqueda o cambia los filtros.', 'Ver todos los eventos', 'events');
+    }
+    function renderFavorites() {
+      const favorites = sortedEvents(EVENTS.filter(event => state.favorites.includes(event.id)));
+      $('#favoritesGrid').innerHTML = favorites.length ? favorites.map(eventCard).join('') : emptyState('Aún no tienes favoritos', 'Pulsa el corazón de cualquier evento para guardarlo en tu lista personal.', 'Explorar eventos', 'events');
+    }
+    function toggleFavorite(id) {
+      if (state.favorites.includes(id)) {
+        state.favorites = state.favorites.filter(item => item !== id);
+        showToast('Evento eliminado de favoritos');
+      } else {
+        state.favorites = [...state.favorites, id];
+        showToast('Evento guardado en favoritos');
+      }
+      saveStored(STORAGE_KEYS.favorites, state.favorites);
+      renderHome();
+      if (state.view === 'events') renderEvents();
+      if (state.view === 'favorites') renderFavorites();
+    }
+
+    // Detalle accesible del evento en un diálogo modal.
+    function openEventDetails(id) {
+      const event = EVENTS.find(item => item.id === id);
+      if (!event) return;
+      const info = categoryInfo(event.category);
+      const safeUrl = safeHttpUrl(event.url);
+      const sourceLabel = escapeHTML(event.sourceName || 'Fuente del evento');
+      const eventTime = event.time ? `<span>◷ ${escapeHTML(event.time)} h</span>` : '';
+      const reviewNote = event.note ? `<div class="dialog-notice" style="margin-top:10px;background:#fff4e9;color:#80562d">${escapeHTML(event.note)}</div>` : '';
+      $('#dialogContent').innerHTML = `<div class="dialog-head"><div><div class="dialog-date">${dateLabel(event.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>${categoryPill(event.category)}</div><button class="icon-button" id="closeDialog" aria-label="Cerrar detalle"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div><div class="dialog-poster">${eventPoster(event)}</div><h2 id="dialogTitle">${escapeHTML(event.name)}</h2><div class="dialog-meta"><span>📍 ${escapeHTML(event.city)}</span><span>${info.icon} ${escapeHTML(info.label)}</span>${eventTime}</div><p class="dialog-description">${escapeHTML(event.description)}</p><div class="dialog-notice">Fuente: <strong>${sourceLabel}</strong>. Datos revisados el 16/11/2026. Fechas, horarios, recorridos e inscripciones pueden cambiar; consulta esta ficha original antes de participar.</div>${reviewNote}<div class="dialog-actions"><button class="button-quiet" id="dialogFavorite">${state.favorites.includes(event.id) ? '♥ Guardado' : '♡ Guardar'}</button>${safeUrl ? `<a class="button-primary" href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer">Ver ficha oficial <span aria-hidden="true">↗</span></a>` : '<button class="button-quiet" disabled>Enlace no disponible</button>'}</div>`;
+      const dialog = $('#eventDialog');
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+      $('#closeDialog').addEventListener('click', closeEventDialog);
+      $('#dialogFavorite').addEventListener('click', () => {
+        toggleFavorite(event.id);
+        $('#dialogFavorite').textContent = state.favorites.includes(event.id) ? '♥ Guardado' : '♡ Guardar';
+      });
+    }
+    function closeEventDialog() { const dialog = $('#eventDialog'); if (dialog.open && dialog.close) dialog.close(); else dialog.removeAttribute('open'); }
+    function safeHttpUrl(value) {
+      try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? url.href : ''; }
+      catch { return ''; }
+    }
+
+    // Calendario mensual con selección de día y agenda lateral.
+    function renderCalendar() {
+      const year = state.calendarDate.getFullYear();
+      const month = state.calendarDate.getMonth();
+      $('#calendarMonth').textContent = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(state.calendarDate);
+      const firstDay = new Date(year, month, 1);
+      const mondayOffset = (firstDay.getDay() + 6) % 7;
+      const gridStart = new Date(year, month, 1 - mondayOffset);
+      const weekdays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+      const today = startOfToday();
+      let html = weekdays.map(day => `<div class="weekday" role="columnheader">${day}</div>`).join('');
+      for (let i = 0; i < 42; i++) {
+        const day = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+        const iso = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;
+        const dayEvents = EVENTS.filter(event => event.date === iso);
+        const selected = state.selectedDay === iso;
+        const outside = day.getMonth() !== month;
+        const isToday = day.toDateString() === today.toDateString();
+        html += `<button class="calendar-day ${outside ? 'outside' : ''} ${selected ? 'selected' : ''} ${isToday ? 'today' : ''}" data-day="${iso}" role="gridcell" aria-label="${dateLabel(iso, {weekday:'long',day:'numeric',month:'long'})}${dayEvents.length ? `, ${dayEvents.length} eventos` : ''}" aria-pressed="${selected}"><span class="day-number">${day.getDate()}</span><span class="day-dots">${dayEvents.slice(0,3).map(() => '<i class="day-dot"></i>').join('')}</span></button>`;
+      }
+      $('#calendarGrid').innerHTML = html;
+      if (!state.selectedDay || parseDate(state.selectedDay).getMonth() !== month || parseDate(state.selectedDay).getFullYear() !== year) {
+        const monthEvents = sortedEvents(EVENTS.filter(event => {
+          const d = parseDate(event.date); return d.getFullYear() === year && d.getMonth() === month;
+        }));
+        state.selectedDay = monthEvents[0]?.date || `${year}-${String(month+1).padStart(2,'0')}-01`;
+        // Actualiza el estado visual de la fecha seleccionada.
+        $$('.calendar-day').forEach(button => {
+          const active = button.dataset.day === state.selectedDay;
+          button.classList.toggle('selected', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+      }
+      renderAgenda(state.selectedDay);
+    }
+    function renderAgenda(iso) {
+      const dayEvents = sortedEvents(EVENTS.filter(event => event.date === iso));
+      $('#agendaHeading').textContent = dayEvents.length ? `${dayEvents.length} ${dayEvents.length === 1 ? 'evento' : 'eventos'}` : 'Sin eventos';
+      $('#agendaDate').textContent = dateLabel(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      $('#agendaEvents').innerHTML = dayEvents.length ? dayEvents.map(event => `<article class="agenda-event">${categoryPill(event.category)}<h4>${escapeHTML(event.name)}</h4><p>📍 ${escapeHTML(event.city)} · <button class="more-button" style="padding:0" data-details="${escapeHTML(event.id)}">Ver detalle →</button></p></article>`).join('') : '<div class="agenda-empty">No hay competiciones registradas para esta fecha.</div>';
+    }
+
+    // Configura selectores con las disciplinas disponibles.
+    function populateCategorySelects() {
+      const mainOptions = `<option value="carreras">🏁 Carreras</option><option value="trail">⛰️ Trail</option><option value="senderismo">🥾 Senderismo</option>`;
+      const options = Object.entries(CATEGORIES).filter(([key]) => key !== 'trail' && key !== 'senderismo').map(([key, info]) => `<option value="${key}">${info.icon} ${escapeHTML(info.label)}</option>`).join('');
+      $('#categoryFilter').insertAdjacentHTML('beforeend', `<optgroup label="Secciones principales">${mainOptions}</optgroup><optgroup label="Otras disciplinas">${options}</optgroup>`);
+      $('#eventCategory').innerHTML = `<option value="" disabled selected>Selecciona disciplina</option>${Object.entries(CATEGORIES).map(([key, info]) => `<option value="${key}">${info.icon} ${escapeHTML(info.label)}</option>`).join('')}`;
+    }
+
+    // Delegación de eventos: tarjetas generadas dinámicamente siguen siendo interactivas.
+    document.addEventListener('click', event => {
+      const navButton = event.target.closest('[data-nav]');
+      if (navButton) { event.preventDefault(); navigate(navButton.dataset.nav); return; }
+      const favoriteButton = event.target.closest('[data-favorite]');
+      if (favoriteButton) { toggleFavorite(favoriteButton.dataset.favorite); return; }
+      const detailButton = event.target.closest('[data-details]');
+      if (detailButton) { openEventDetails(detailButton.dataset.details); return; }
+      const dayButton = event.target.closest('[data-day]');
+      if (dayButton) {
+        state.selectedDay = dayButton.dataset.day;
+        $$('.calendar-day').forEach(button => {
+          const active = button.dataset.day === state.selectedDay;
+          button.classList.toggle('selected', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+        renderAgenda(state.selectedDay);
+      }
+    });
+    $('#eventDialog').addEventListener('click', event => { if (event.target === $('#eventDialog')) closeEventDialog(); });
+    $('#eventDialog').addEventListener('cancel', () => {});
+
+    // Filtros del listado.
+    $('#searchInput').addEventListener('input', event => { state.search = event.target.value; renderEvents(); });
+    $('#categoryFilter').addEventListener('change', event => { state.category = event.target.value; renderEvents(); });
+    $$('.activity-tab').forEach(button => button.addEventListener('click', () => { state.category = button.dataset.activityFilter; $('#categoryFilter').value = state.category; $$('.activity-tab').forEach(tab => { const active = tab === button; tab.classList.toggle('active', active); tab.setAttribute('aria-pressed', String(active)); }); renderEvents(); }));
+    $('#categoryFilter').addEventListener('change', event => { $$('.activity-tab').forEach(tab => { const active = tab.dataset.activityFilter === state.category; tab.classList.toggle('active', active); tab.setAttribute('aria-pressed', String(active)); }); });
+    $('#sortFilter').addEventListener('change', event => { state.sort = event.target.value; renderEvents(); });
+    $('#clearFilters').addEventListener('click', () => {
+      state.search = ''; state.category = 'all'; state.sort = 'date';
+      $('#searchInput').value = ''; $('#categoryFilter').value = 'all'; $('#sortFilter').value = 'date'; $$('.activity-tab').forEach(tab => { const active = tab.dataset.activityFilter === 'all'; tab.classList.toggle('active', active); tab.setAttribute('aria-pressed', String(active)); });
+      renderEvents();
+    });
+
+    // Controles del calendario.
+    $('#calendarPrev').addEventListener('click', () => { state.calendarDate = new Date(state.calendarDate.getFullYear(), state.calendarDate.getMonth()-1, 1); state.selectedDay = null; renderCalendar(); });
+    $('#calendarNext').addEventListener('click', () => { state.calendarDate = new Date(state.calendarDate.getFullYear(), state.calendarDate.getMonth()+1, 1); state.selectedDay = null; renderCalendar(); });
+    $('#calendarToday').addEventListener('click', () => { const today = new Date(); state.calendarDate = new Date(today.getFullYear(), today.getMonth(), 1); state.selectedDay = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`; renderCalendar(); });
+
+    // El formulario valida los campos y guarda propuestas pendientes solo en el dispositivo.
+    $('#eventForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      if (!form.reportValidity()) return;
+      const data = new FormData(form);
+      const urlValue = String(data.get('eventUrl') || '').trim();
+      if (urlValue && !safeHttpUrl(urlValue)) { showToast('Introduce un enlace válido que comience por http:// o https://'); $('#eventUrl').focus(); return; }
+      const posterValue = String(data.get('eventPoster') || '').trim();
+      if (posterValue && !safeHttpUrl(posterValue)) { showToast('El enlace del cartel debe comenzar por http:// o https://'); $('#eventPoster').focus(); return; }
+      const proposal = {
+        id: `proposal-${Date.now()}`,
+        name: String(data.get('eventName')).trim(),
+        date: String(data.get('eventDate')),
+        city: String(data.get('eventCity')).trim(),
+        category: String(data.get('eventCategory')),
+        email: String(data.get('contactEmail')).trim(),
+        description: String(data.get('eventDescription')).trim(),
+        url: urlValue,
+        poster: String(data.get('eventPoster') || '').trim(),
+        createdAt: new Date().toISOString(),
+        status: 'pendiente'
+      };
+      const proposals = loadStoredArray(STORAGE_KEYS.proposals);
+      proposals.push(proposal);
+      if (saveStored(STORAGE_KEYS.proposals, proposals)) {
+        form.reset();
+        showToast('Propuesta guardada en este dispositivo. ¡Gracias!');
+      } else {
+        showToast('No se pudo guardar. Revisa el almacenamiento del navegador.');
+      }
+    });
+
+
+    function normalizeSource(value) {
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+    function firestoreDateToISO(data) {
+      const raw = String(data.fecha || '').trim();
+      const match = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (match) return match[3] + '-' + String(match[2]).padStart(2, '0') + '-' + String(match[1]).padStart(2, '0');
+      const ordinal = Number(data.orden);
+      if (Number.isFinite(ordinal) && ordinal > 10000 && ordinal < 100000) return new Date(ordinal * 86400000).toISOString().slice(0, 10);
+      return '';
+    }
+    function firestoreCategory(data) {
+      const value = normalizeSource([data.modalidad, data.nombre, data.descripcion].join(' '));
+      if (value.includes('acuatlon')) return 'aquathlon';
+      if (value.includes('triatlon')) return 'triathlon';
+      if (value.includes('duatlon')) return 'duathlon';
+      if (value.includes('crossfit') || value.includes('crosstraining') || value.includes('throwdown') || value.includes('wod')) return 'crossfit';
+      if (value.includes('hyrox')) return 'hyrox';
+      if (value.includes('mtb') || value.includes('btt') || value.includes('xcm') || value.includes('xco') || value.includes('mountain bike')) return 'mtb';
+      if (value.includes('ciclismo') || value.includes('ciclista') || value.includes('carretera') || value.includes('cicloturista') || value.includes('criterium')) return 'road_cycling';
+      if (value.includes('trail') || value.includes('montana') || value.includes('cxm') || value.includes('carrera por montana')) return 'trail';
+      if (value.includes('senderismo') || value.includes('ruta senderista') || value.includes('caminata')) return 'senderismo';
+      if (value.includes('campo a traves') || value.includes('cross country') || value.includes('cross')) return 'cross';
+      return 'running';
+    }
+    function mapFirestoreEvent(document) {
+      const data = document.data() || {};
+      const sourceName = String(data.fuente || '').trim();
+      if (!ALLOWED_SOURCES.has(normalizeSource(sourceName))) return null;
+      const name = String(data.nombre || '').replace(/\s+/g, ' ').trim();
+      const date = firestoreDateToISO(data);
+      const url = String(data.url_inscripcion || data.url || '').trim();
+      const invalidCities = ['region de murcia', 'lugar por confirmar', 'ciudad por confirmar', 'sede por determinar'];
+      const city = [data.ciudad, data.municipio, data.lugar].map(value => String(value || '').trim())
+        .find(value => value && !invalidCities.includes(normalizeSource(value))) || '';
+      if (name.length < 6 || !date || !city || !safeHttpUrl(url)) return null;
+      if (parseDate(date) < startOfToday()) return null;
+      const category = firestoreCategory(data);
+      const label = categoryInfo(category).label;
+      const combined = normalizeSource([data.nombre, data.modalidad, data.descripcion].join(' '));
+      return {
+        id: String(document.id), name, date, city, category,
+        description: String(data.descripcion || (label + ' en ' + city + '. Consulta la ficha de origen para confirmar horarios, recorridos y detalles.')),
+        url, sourceName, poster: safeHttpUrl(data.imagen || ''),
+        time: String(data.hora || data.horario || ''),
+        activities: combined.includes('senderismo') ? ['senderismo'] : [],
+        updatedAt: String(data.actualizado_el || '')
+      };
+    }
+    function deduplicateLoadedEvents(events) {
+      const unique = new Map();
+      for (const event of events) {
+        const key = [normalizeSource(event.name), event.date, normalizeSource(event.city)].join('|');
+        if (!unique.has(key)) unique.set(key, event);
+      }
+      const posterUrls = new Set();
+      for (const event of unique.values()) {
+        if (!event.poster) continue;
+        const posterKey = event.poster.split('?')[0].toLowerCase();
+        if (posterUrls.has(posterKey)) event.poster = '';
+        else posterUrls.add(posterKey);
+      }
+      return [...unique.values()];
+    }
+    async function loadFirestoreEvents() {
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+      const snapshot = await getDocs(collection(db, 'carreras'));
+      EVENTS = deduplicateLoadedEvents(snapshot.docs.map(mapFirestoreEvent).filter(Boolean));
+      const status = document.getElementById('dataStatus');
+      if (status) {
+        const latest = EVENTS.map(event => Date.parse(event.updatedAt)).filter(Number.isFinite).sort((x,y) => y-x)[0];
+        const stamp = latest ? new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(latest)) : '';
+        status.textContent = stamp ? 'Calendario sincronizado · ' + stamp : 'Calendario conectado';
+      }
+    }
+
+    // Inicio de la aplicación.
+    async function init() {
+      populateCategorySelects();
+      $('#yearNow').textContent = new Date().getFullYear();
+      const status = document.getElementById('dataStatus');
+      if (status) status.textContent = 'Conectando con el calendario…';
+      try {
+        await loadFirestoreEvents();
+      } catch (error) {
+        console.error('No se pudo cargar Firestore:', error);
+        EVENTS = [];
+        if (status) status.textContent = 'Calendario temporalmente no disponible';
+      }
+      state.calendarDate = getInitialCalendarDate();
+      renderHome();
+      renderEvents();
+      renderCalendar();
+      const initialHash = location.hash.replace('#', '');
+      const hashMap = { inicio: 'home', home: 'home', events: 'events', calendar: 'calendar', favorites: 'favorites', submit: 'submit' };
+      navigate(hashMap[initialHash] || 'home');
+    }
+    init();
+  </script>
+<div id="dataStatus" aria-live="polite" style="position:fixed;bottom:74px;right:14px;z-index:30;background:#fff;border:1px solid #e6ece7;border-radius:999px;padding:7px 11px;font-size:11px;color:#536765;box-shadow:0 4px 15px rgba(20,43,42,.08)">Conectando con el calendario…</div>
+</body>
+</html>
