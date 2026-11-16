@@ -1,16 +1,16 @@
 {
   "name": "MurciaRun · Agenda deportiva",
   "short_name": "MurciaRun",
-  "description": "Calendario de pruebas deportivas de Murcia",
+  "description": "Calendario de carreras, trail, senderismo y otras pruebas deportivas de la Región de Murcia",
   "lang": "es-ES",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#07162b",
-  "theme_color": "#07162b",
+  "background_color": "#f5f7f3",
+  "theme_color": "#102d2b",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "/assets/murciarun-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
