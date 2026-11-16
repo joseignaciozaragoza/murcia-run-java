@@ -1,27 +1,34 @@
-# MurciaRun — actualización visual y de fuentes
+# MurciaRun — Cambios del proyecto
 
-## Diseño nuevo
-- Interfaz responsive con identidad visual moderna, cabecera compacta, bloque principal, estadísticas y filtros más claros.
-- Tarjetas de pruebas con imagen o cartel cuando la fuente publica una imagen útil.
-- Cuando no hay cartel, se muestra un icono ilustrativo según modalidad (asfalto, trail, triatlón, duatlón, natación, atletismo o ciclismo).
-- Las fichas mantienen nombre, localidad, fecha, procedencia y enlace a la información oficial.
-- La página valida los títulos antes de renderizarlos y escapa el texto para evitar inyección HTML.
+## Aplicación web
+- Interfaz responsive renovada y conectada directamente a Firestore.
+- Al entrar se muestran todos los eventos; el buscador y los desplegables son los filtros.
+- Carreras, Trail y Senderismo aparecen como opciones diferenciadas del filtro.
+- Incluye acuatlón, ciclismo de carretera y MTB cuando estén publicados por las fuentes autorizadas.
+- El listado, el inicio y el calendario se construyen con los datos de Firestore, no con una lista fija en el HTML.
+- Las pruebas sin cartel propio utilizan el icono de su disciplina.
+- No se reutiliza la misma imagen de cartel en distintas fichas.
+- PWA actualizada con icono MurciaRun y nueva versión de caché.
 
-## Fuentes oficiales/federativas incorporadas
-- FAMU: calendario de atletismo y Running Challenge / Trail Tour.
-- FTRM: calendario provisional de triatlón y duatlón 2027.
-- FMRM: calendario de carreras por montaña 2027.
-- FNRM: calendario regional de aguas abiertas.
-- FCRM: web federativa de ciclismo y novedades de sus competiciones.
-- Se conservan Alcanza Tu Meta, Asuspuestos y RockTheSport como fuentes complementarias.
+## Fuentes y recopilación
+MurciaRun consulta exclusivamente:
+- AsusPuestos
+- Cruzando la Meta
+- Dorsal21
+- Alcanza tu Meta
 
-## Recolector y Firebase
-- Las imágenes disponibles en las tarjetas fuente se guardan como campo imagen en Firestore.
-- FTRM y FNRM se leen desde las tablas oficiales.
-- FMRM se consulta desde su calendario federativo.
-- El recolector nunca vacía la colección antes de buscar eventos.
-- Si obtiene menos de cinco pruebas válidas, termina sin sustituir los datos ya guardados.
-- GitHub Actions ejecuta la compilación, la sincronización y la publicación de Firebase Hosting.
+Se han retirado del proceso activo FAMU, FTRM, FMRM, FNRM, FCRM, RockTheSport, HYROX y cualquier otro portal externo. No se usan para completar eventos que falten.
 
-## Seguridad y despliegue
-El secreto FIREBASE_SERVICE_ACCOUNT_BASE64 se utiliza para las tareas de Firebase. La credencial debe tener permisos Firestore y Hosting. No se incluye ninguna clave privada en el repositorio.
+El recolector:
+- solo admite eventos cuya localidad se identifica dentro de la Región de Murcia;
+- excluye fechas pasadas;
+- deduplica por URL y por nombre, fecha y municipio;
+- conserva los documentos de Firestore que tengan una fuente autorizada;
+- retira los documentos que procedan de fuentes no autorizadas al completar una sincronización válida.
+
+## Automatización
+- GitHub Actions ejecuta el recolector a las 06:00 de Europe/Madrid durante todo el año.
+- Se utiliza un par de cron UTC (04:00 y 05:00) con validación de hora local para compensar el horario de verano e invierno.
+- Los datos se sincronizan con Firestore, colección `carreras`.
+- La web lee la colección al abrirse; no necesita un redeploy diario para reflejar nuevas pruebas.
+- Los cambios en `public/` siguen activando el despliegue automático en Firebase Hosting.
