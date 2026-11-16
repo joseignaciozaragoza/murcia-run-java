@@ -189,7 +189,7 @@ public class Main {
 
         // MurciaRun consulta exclusivamente las cuatro agendas acordadas.
         // Alcanza Tu Meta: carreras, trail, senderismo y modalidades publicadas allí.
-        rastrearPortal(mapaUnico, nombresVistos, "https://www.alcanzatumeta.es/calendario.php?lang=ES", "Alcanza Tu Meta", "Asfalto",
+        rastrearPortal(mapaUnico, nombresVistos, "https://www.alcanzatumeta.es/panelmanager/calendario.php?lang=ES", "Alcanza Tu Meta", "Asfalto",
                 new String[]{"/evento/", "/carrera/", "/prueba/", "id=", "acuatlon", "triatlon", "duatlon", "senderismo", "trail", "mtb", "btt", "ciclismo"}, true);
 
         // AsusPuestos: calendario general y páginas de modalidad.
@@ -198,7 +198,7 @@ public class Main {
 
         // Cruzando la Meta: página de próximas pruebas y sus fichas individuales.
         rastrearPortal(mapaUnico, nombresVistos, "https://www.cruzandolameta.es/pruebas/", "Cruzando la Meta", "Asfalto",
-                new String[]{"/pruebas/"}, true);
+                new String[]{"/pruebas/", "/prueba/", "/evento/", "/carrera/"}, true);
 
         // Dorsal21: su calendario de próximas carreras; las fichas pueden enlazar a su plataforma de inscripción.
         rastrearPortal(mapaUnico, nombresVistos, "https://www.dorsal21.com/", "Dorsal21", "Asfalto",
@@ -542,6 +542,13 @@ public class Main {
                 }
                 if (!esTituloValido(titulo)) continue;
 
+                // Dorsal21 publica sus pruebas en tarjetas y enlaza las fichas de BabelSport;
+                // el título del botón puede ser genérico, así que se confirma en la ficha enlazada.
+                if (fuente.equals("Dorsal21")) {
+                    String tituloDetalle = obtenerTituloDetalle(href);
+                    if (esTituloValido(tituloDetalle)) titulo = limpiarTituloCarrera(tituloDetalle);
+                }
+
                 if (titulo.contains("2024") || titulo.contains("2025")) continue;
 
                 String contextoBusqueda = titulo + " " + textoCompleto;
@@ -551,13 +558,16 @@ public class Main {
                 String municipio = detectarMunicipioFicha(contenedor);
                 LocalDate fechaDetectada = parsearFecha(contextoBusqueda, hoy);
 
-                if ((fechaDetectada == null || municipio.equals("Región de Murcia")) && detallesConsultados < 80) {
+                if ((fechaDetectada == null || municipio.equals("Región de Murcia") || fuente.equals("Dorsal21")) && detallesConsultados < 80) {
                     String textoDetalle = obtenerTextoDetalle(href);
                     if (!textoDetalle.isEmpty()) {
                         detallesConsultados++;
-                        if (fechaDetectada == null) fechaDetectada = parsearFecha(textoDetalle, hoy);
+                        LocalDate fechaDetalle = parsearFecha(textoDetalle, hoy);
+                        if (fechaDetalle != null && (fechaDetectada == null || fuente.equals("Dorsal21"))) fechaDetectada = fechaDetalle;
                     }
-                    if (municipio.equals("Región de Murcia")) municipio = obtenerMunicipioDetalle(href);
+                    if (municipio.equals("Región de Murcia") || fuente.equals("Dorsal21")) {
+                        municipio = obtenerMunicipioDetalle(href);
+                    }
                 }
 
                 // HYROX: no convertir eslóganes, páginas corporativas o enlaces de marca en competiciones.
