@@ -722,7 +722,7 @@
       <section class="view" id="view-events" aria-labelledby="eventsTitle">
         <div class="page-intro">
           <div><p class="section-kicker">Encuentra tu siguiente desafío</p><h1 class="page-title" id="eventsTitle">Todos los eventos</h1><p>Busca por nombre, localidad o disciplina y descubre competiciones por toda la Región de Murcia.</p></div>
-          <span class="demo-label"><span>●</span> Datos revisados · 16/11/2026</span>
+          <span class="demo-label" id="eventsSyncLabel"><span>●</span> Última actualización no disponible</span>
         </div>
 <div class="filters-panel" role="search">
           <div class="field-wrap search-field"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input class="field-control with-icon" type="search" id="searchInput" placeholder="Buscar evento o localidad…" aria-label="Buscar evento o localidad"></div>
@@ -777,7 +777,7 @@
       </section>
     </main>
 
-    <footer class="footer"><span>© <span id="yearNow"></span> MurciaRun · Deporte en movimiento</span><span>Calendario no oficial · Datos revisados el 16/11/2026 · Confirma cambios con cada organización</span></footer>
+    <footer class="footer"><span>© <span id="yearNow"></span> MurciaRun · Deporte en movimiento</span><span>Calendario no oficial · <span id="footerSyncLabel">Última actualización no disponible</span> · Confirma cambios con cada organización</span></footer>
 
     <nav class="bottom-nav" aria-label="Navegación inferior">
       <button class="active" data-nav="home" aria-label="Inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1Z"/></svg><span>Inicio</span></button>
@@ -793,7 +793,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getFirestore, collection, getDocs, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
     'use strict';
 
     // La fuente de datos única es Firestore, actualizado cada día desde GitHub Actions.
@@ -807,12 +807,9 @@
     };
     const ALLOWED_SOURCES = new Set(['alcanza tu meta', 'asuspuestos', 'cruzando la meta', 'dorsal21']);
 
-    /* ---------------------------------------------------------
-       Calendario recopilado de fuentes públicas consultadas el
-       16/11/2026. Es una captura editorial, no una sincronización
-       automática; confirma siempre cada prueba en su ficha oficial.
-       --------------------------------------------------------- */
+    // Los eventos y la fecha de sincronización proceden de Firestore.
     let EVENTS = [];
+    let lastSyncLabel = 'Última actualización no disponible';
 
     const CATEGORIES = {
       running:   { label: 'Running', icon: '🏃', color: '#eaf2e0' },
@@ -1030,7 +1027,7 @@
       const sourceLabel = escapeHTML(event.sourceName || 'Fuente del evento');
       const eventTime = event.time ? `<span>◷ ${escapeHTML(event.time)} h</span>` : '';
       const reviewNote = event.note ? `<div class="dialog-notice" style="margin-top:10px;background:#fff4e9;color:#80562d">${escapeHTML(event.note)}</div>` : '';
-      $('#dialogContent').innerHTML = `<div class="dialog-head"><div><div class="dialog-date">${dateLabel(event.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>${categoryPill(event.category)}</div><button class="icon-button" id="closeDialog" aria-label="Cerrar detalle"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div><div class="dialog-poster">${eventPoster(event)}</div><h2 id="dialogTitle">${escapeHTML(event.name)}</h2><div class="dialog-meta"><span>📍 ${escapeHTML(event.city)}</span><span>${info.icon} ${escapeHTML(info.label)}</span>${eventTime}</div><p class="dialog-description">${escapeHTML(event.description)}</p><div class="dialog-notice">Fuente: <strong>${sourceLabel}</strong>. Datos revisados el 16/11/2026. Fechas, horarios, recorridos e inscripciones pueden cambiar; consulta esta ficha original antes de participar.</div>${reviewNote}<div class="dialog-actions"><button class="button-quiet" id="dialogFavorite">${state.favorites.includes(event.id) ? '♥ Guardado' : '♡ Guardar'}</button>${safeUrl ? `<a class="button-primary" href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer">Ver ficha oficial <span aria-hidden="true">↗</span></a>` : '<button class="button-quiet" disabled>Enlace no disponible</button>'}</div>`;
+      $('#dialogContent').innerHTML = `<div class="dialog-head"><div><div class="dialog-date">${dateLabel(event.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>${categoryPill(event.category)}</div><button class="icon-button" id="closeDialog" aria-label="Cerrar detalle"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg></button></div><div class="dialog-poster">${eventPoster(event)}</div><h2 id="dialogTitle">${escapeHTML(event.name)}</h2><div class="dialog-meta"><span>📍 ${escapeHTML(event.city)}</span><span>${info.icon} ${escapeHTML(info.label)}</span>${eventTime}</div><p class="dialog-description">${escapeHTML(event.description)}</p><div class="dialog-notice">Fuente: <strong>${sourceLabel}</strong>. ${escapeHTML(lastSyncLabel)}. Fechas, horarios, recorridos e inscripciones pueden cambiar; consulta esta ficha original antes de participar.</div>${reviewNote}<div class="dialog-actions"><button class="button-quiet" id="dialogFavorite">${state.favorites.includes(event.id) ? '♥ Guardado' : '♡ Guardar'}</button>${safeUrl ? `<a class="button-primary" href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer">Ver ficha oficial <span aria-hidden="true">↗</span></a>` : '<button class="button-quiet" disabled>Enlace no disponible</button>'}</div>`;
       const dialog = $('#eventDialog');
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
@@ -1252,12 +1249,21 @@
       const db = getFirestore(app);
       const snapshot = await getDocs(collection(db, 'carreras'));
       EVENTS = deduplicateLoadedEvents(snapshot.docs.map(mapFirestoreEvent).filter(Boolean));
+      const syncSnapshot = await getDoc(doc(db, 'estado', 'calendario'));
+      const syncData = syncSnapshot.exists() ? syncSnapshot.data() : null;
+      const syncDate = syncData?.ultima_actualizacion?.toDate
+        ? syncData.ultima_actualizacion.toDate()
+        : (syncData?.ultima_actualizacion ? new Date(syncData.ultima_actualizacion) : null);
+      const validSync = syncDate && Number.isFinite(syncDate.getTime()) && syncData?.estado === 'ok';
+      lastSyncLabel = validSync
+        ? 'Última actualización: ' + new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(syncDate)
+        : 'Última actualización no disponible';
+      const eventsSync = document.getElementById('eventsSyncLabel');
+      const footerSync = document.getElementById('footerSyncLabel');
+      if (eventsSync) eventsSync.innerHTML = '<span>●</span> ' + escapeHTML(lastSyncLabel);
+      if (footerSync) footerSync.textContent = lastSyncLabel;
       const status = document.getElementById('dataStatus');
-      if (status) {
-        const latest = EVENTS.map(event => Date.parse(event.updatedAt)).filter(Number.isFinite).sort((x,y) => y-x)[0];
-        const stamp = latest ? new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(latest)) : '';
-        status.textContent = stamp ? 'Calendario sincronizado · ' + stamp : 'Calendario conectado';
-      }
+      if (status) status.textContent = validSync ? 'Calendario sincronizado · ' + new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(syncDate) : 'Calendario conectado · actualización no confirmada';
     }
 
     // Inicio de la aplicación.
