@@ -1249,8 +1249,14 @@
       const db = getFirestore(app);
       const snapshot = await getDocs(collection(db, 'carreras'));
       EVENTS = deduplicateLoadedEvents(snapshot.docs.map(mapFirestoreEvent).filter(Boolean));
-      const syncSnapshot = await getDoc(doc(db, 'estado', 'calendario'));
-      const syncData = syncSnapshot.exists() ? syncSnapshot.data() : null;
+      // La lectura de metadatos es independiente: si falla, no debe impedir mostrar los eventos.
+      let syncData = null;
+      try {
+        const syncSnapshot = await getDoc(doc(db, 'estado', 'calendario'));
+        syncData = syncSnapshot.exists() ? syncSnapshot.data() : null;
+      } catch (syncError) {
+        console.warn('No se pudo consultar la fecha de sincronización:', syncError);
+      }
       const syncDate = syncData?.ultima_actualizacion?.toDate
         ? syncData.ultima_actualizacion.toDate()
         : (syncData?.ultima_actualizacion ? new Date(syncData.ultima_actualizacion) : null);
