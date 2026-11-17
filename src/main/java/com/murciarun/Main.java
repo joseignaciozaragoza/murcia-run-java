@@ -204,7 +204,7 @@ public class Main {
 
         // AsusPuestos: calendario general y páginas de modalidad.
         rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto",
-                new String[]{"/evento", "/carrera", "/inscripcion", "/prueba", "acuatlon", "triatlon", "duatlon", "senderismo", "trail", "mtb", "btt", "ciclismo"}, true);
+                new String[]{"/panelmanager/", "/evento", "/carrera", "/inscripcion", "/prueba", "acuatlon", "triatlon", "duatlon", "senderismo", "trail", "mtb", "btt", "ciclismo"}, true);
 
         // Cruzando la Meta: página de próximas pruebas y sus fichas individuales.
         rastrearPortal(mapaUnico, nombresVistos, "https://www.cruzandolameta.es/pruebas/", "Cruzando la Meta", "Asfalto",
