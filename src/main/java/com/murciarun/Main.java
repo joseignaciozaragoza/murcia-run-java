@@ -617,6 +617,14 @@ public class Main {
     }
 
 
+    private static String normalizarFechaEnTexto(String texto) {
+        if (texto == null) return "";
+        return texto
+                .replaceAll("(?i)\\b(lun|mar|mi[eé]|jue|vie|s[áa]b|dom)(\\d{1,2})\\b", "$1 $2")
+                .replaceAll("(?i)\\b(lunes|martes|miercoles|miércoles|jueves|viernes|sabado|sábado|domingo)(\\d{1,2})\\b", "$1 $2")
+                .replaceAll("\\s+", " ").trim();
+    }
+
     // Lee tarjetas de agendas que publican sus eventos como bloques visuales y no
     // enlazan el título con una URL que cumpla los patrones clásicos del rastreador.
     private static void rastrearTarjetasPortal(LinkedHashMap mapaUnico,
@@ -646,7 +654,7 @@ public class Main {
                 for (int nivel = 0; nivel < 9 && actual != null; nivel++) {
                     actual = actual.parent();
                     if (actual == null) break;
-                    String textoTarjeta = actual.text().trim();
+                    String textoTarjeta = normalizarFechaEnTexto(actual.text());
                     if (textoTarjeta.length() < 20 || textoTarjeta.length() > 1800) continue;
                     LocalDate fechaCandidata = parsearFecha(textoTarjeta, hoy);
                     if (fechaCandidata == null) continue;
@@ -659,7 +667,7 @@ public class Main {
                 if (tarjeta == null) continue;
 
                 tarjetasDetectadas++;
-                String textoCompleto = tarjeta.text().replaceAll("\\s+", " ").trim();
+                String textoCompleto = normalizarFechaEnTexto(tarjeta.text());
                 LocalDate fecha = parsearFecha(textoCompleto, hoy);
                 String municipio = detectarMunicipioFicha(tarjeta);
                 if (fecha == null || fecha.isBefore(hoy) || municipio.equals("Región de Murcia")) continue;
