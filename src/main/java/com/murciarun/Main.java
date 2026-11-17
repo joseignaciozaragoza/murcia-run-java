@@ -208,17 +208,22 @@ public class Main {
         rastrearPortal(mapaUnico, nombresVistos, "https://www.alcanzatumeta.es/calendario", "Alcanza Tu Meta", "Asfalto",
                 new String[]{"/"}, true);
 
-        // AsusPuestos: calendario general y páginas de modalidad.
+        // AsusPuestos: la agenda se pinta en tarjetas; se leen también los encabezados
+        // porque algunos enlaces de ficha/inscripción no contienen una ruta reconocible.
         rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto",
                 new String[]{"/panelmanager/", "/evento", "/carrera", "/inscripcion", "/prueba", "acuatlon", "triatlon", "duatlon", "senderismo", "trail", "mtb", "btt", "ciclismo"}, true);
+        rastrearTarjetasPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto");
 
-        // Cruzando la Meta: página de próximas pruebas y sus fichas individuales.
+        // Cruzando la Meta: la agenda consultada actualmente solo publica pruebas de Andalucía;
+        // se mantiene el filtro estricto de sede en la Región de Murcia.
         rastrearPortal(mapaUnico, nombresVistos, "https://www.cruzandolameta.es/pruebas/", "Cruzando la Meta", "Asfalto",
                 new String[]{"/pruebas/", "/prueba/", "/evento/", "/carrera/"}, true);
 
-        // Dorsal21: su calendario de próximas carreras; las fichas pueden enlazar a su plataforma de inscripción.
+        // Dorsal21: las tarjetas pueden enlazar a BabelSport (Reglamento) y no a una ruta propia.
+        // Se extraen nombre, fecha y localidad de cada tarjeta, sin depender del patrón del enlace.
         rastrearPortal(mapaUnico, nombresVistos, "https://www.dorsal21.com/", "Dorsal21", "Asfalto",
                 new String[]{"/evento/", "/carrera/", "/prueba/", "/inscripcion/", "mtb", "btt", "ciclismo", "acuatlon", "triatlon", "duatlon"}, true);
+        rastrearTarjetasPortal(mapaUnico, nombresVistos, "https://www.dorsal21.com/", "Dorsal21", "Asfalto");
 
         return new ArrayList(mapaUnico.values());
     }
@@ -611,6 +616,132 @@ public class Main {
         System.out.println("OK -> RockTheSport anadio " + (mapaUnico.size() - antes) + " carreras.");
     }
 
+
+    // Lee tarjetas de agendas que publican sus eventos como bloques visuales y no
+    // enlazan el título con una URL que cumpla los patrones clásicos del rastreador.
+    private static void rastrearTarjetasPortal(LinkedHashMap mapaUnico,
+                                                HashMap nombresVistos,
+                                                String urlPortal,
+                                                String fuente,
+                                                String modalidadPorDefecto) {
+        try {
+            Document doc = Jsoup.connect(urlPortal)
+                    .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36")
+                    .timeout(18000)
+                    .get();
+            LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
+            List<Element> encabezados = doc.select("h1, h2, h3, h4, [class*=event-title], [class*=race-title]");
+            LinkedHashSet<String> procesados = new LinkedHashSet<>();
+            int tarjetasDetectadas = 0;
+            int candidatos = 0;
+            int nuevos = 0;
+            int repetidos = 0;
+
+            for (Element encabezado : encabezados) {
+                String titulo = limpiarTituloCarrera(encabezado.text());
+                if (!esTituloValido(titulo)) continue;
+
+                Element tarjeta = null;
+                Element actual = encabezado;
+                for (int nivel = 0; nivel < 9 && actual != null; nivel++) {
+                    actual = actual.parent();
+                    if (actual == null) break;
+                    String textoTarjeta = actual.text().trim();
+                    if (textoTarjeta.length() < 20 || textoTarjeta.length() > 1800) continue;
+                    LocalDate fechaCandidata = parsearFecha(textoTarjeta, hoy);
+                    if (fechaCandidata == null) continue;
+                    String municipioCandidato = detectarMunicipioFicha(actual);
+                    if (!municipioCandidato.equals("Región de Murcia")) {
+                        tarjeta = actual;
+                        break;
+                    }
+                }
+                if (tarjeta == null) continue;
+
+                tarjetasDetectadas++;
+                String textoCompleto = tarjeta.text().replaceAll("\\s+", " ").trim();
+                LocalDate fecha = parsearFecha(textoCompleto, hoy);
+                String municipio = detectarMunicipioFicha(tarjeta);
+                if (fecha == null || fecha.isBefore(hoy) || municipio.equals("Región de Murcia")) continue;
+
+                String clave = normalizarTexto(titulo) + "|" + fecha + "|" + normalizarTexto(municipio);
+                if (!procesados.add(clave)) continue;
+
+                String href = buscarEnlaceFichaTarjeta(tarjeta, urlPortal, fuente);
+                if (href == null || href.trim().isEmpty()) {
+                    href = urlPortal + (urlPortal.endsWith("/") ? "" : "/")
+                            + "#murciarun-" + normalizarTexto(titulo).replace(" ", "-") + "-" + fecha;
+                }
+
+                String modalidad = detectarModalidad(titulo + " " + textoCompleto, modalidadPorDefecto);
+                String imagen = extraerImagenTarjeta(tarjeta, titulo);
+                int antes = mapaUnico.size();
+                registrarCarrera(mapaUnico, nombresVistos, titulo, href, fuente,
+                        municipio, fecha, modalidad, imagen);
+                candidatos++;
+                if (mapaUnico.size() > antes) nuevos++;
+                else repetidos++;
+            }
+
+            System.out.println("OK -> " + fuente + " (tarjetas) | encabezados=" + encabezados.size()
+                    + " | tarjetas detectadas=" + tarjetasDetectadas
+                    + " | candidatos válidos=" + candidatos
+                    + " | nuevos=" + nuevos
+                    + " | repetidos=" + repetidos + ".");
+        } catch (Exception e) {
+            System.out.println("Aviso " + fuente + " (tarjetas): " + e.getMessage());
+        }
+    }
+
+    private static String buscarEnlaceFichaTarjeta(Element tarjeta, String urlPortal, String fuente) {
+        String preferido = null;
+        String alternativo = null;
+        for (Element enlace : tarjeta.select("a[href]")) {
+            String href = enlace.absUrl("href").trim();
+            if (!href.startsWith("http://") && !href.startsWith("https://")) continue;
+            String lower = href.toLowerCase(Locale.ROOT);
+            String texto = normalizarTexto(enlace.text() + " " + enlace.attr("aria-label") + " " + enlace.attr("title"));
+            if (lower.contains("facebook.com") || lower.contains("instagram.com")
+                    || lower.contains("whatsapp.com") || lower.contains("mailto:")
+                    || lower.endsWith(".pdf") || lower.contains("inscritos")
+                    || lower.contains("consultador") || lower.contains("resultado")
+                    || lower.contains("clasificacion") || lower.contains("privacidad")
+                    || lower.contains("cookies") || lower.contains("soporte")) continue;
+            if (href.equals(urlPortal)) continue;
+
+            boolean fichaBabel = lower.contains("babelsport.com/evento/");
+            boolean fichaAlcanza = lower.contains("alcanzatumeta.es/")
+                    && !lower.contains("/inscritos") && !lower.contains("/consultador")
+                    && !lower.contains("/resultados");
+            boolean textoFicha = texto.contains("ficha") || texto.contains("reglamento")
+                    || texto.contains("ver evento") || texto.contains("mas informacion");
+            if (fichaBabel || fichaAlcanza || textoFicha) {
+                preferido = href;
+                if (fichaBabel || fichaAlcanza) break;
+            } else if (alternativo == null && (texto.contains("inscrib") || texto.contains("registro"))) {
+                alternativo = href;
+            }
+        }
+        return preferido != null ? preferido : alternativo;
+    }
+
+    private static String extraerImagenTarjeta(Element tarjeta, String titulo) {
+        if (tarjeta == null || !coincideTituloEvento(titulo, tarjeta.text())) return null;
+        for (Element img : tarjeta.select("img")) {
+            String raw = img.attr("data-src");
+            if (raw.isEmpty()) raw = img.attr("data-lazy-src");
+            if (raw.isEmpty()) raw = img.attr("data-original");
+            if (raw.isEmpty()) raw = img.attr("src");
+            if (raw.isEmpty() && !img.attr("srcset").isEmpty()) {
+                raw = img.attr("srcset").split(",")[0].trim().split("\\s+")[0];
+            }
+            String image = resolverUrlImagen(tarjeta.baseUri(), raw);
+            String contexto = img.attr("alt") + " " + img.attr("title") + " " + img.className();
+            if (esImagenCartelValida(image, contexto)) return image;
+        }
+        return null;
+    }
+
     private static void rastrearPortal(LinkedHashMap mapaUnico,
                                        HashMap nombresVistos,
                                        String urlPortal,
@@ -751,6 +882,15 @@ public class Main {
         }
     }
 
+
+    // Ignora el ordinal de edición y el año al comparar nombres de pruebas con
+    // el mismo día y localidad (p. ej. "40 Subida..." frente a "XLVIII Subida...").
+    private static String claveNombreEvento(String titulo) {
+        String nombre = normalizarTexto(titulo).replaceAll("\\b20\\d{2}\\b", " ").trim();
+        nombre = nombre.replaceFirst("^(?:[ivxlcdm]{1,8}|\\d{1,3})\\s+(?=(?:carrera|cross|subida|media|maraton|trail|milla|san|ruta|vuelta|desafio|desafio|marcha)\\b)", "");
+        return nombre.replaceAll("[^a-z0-9]", "");
+    }
+
     private static void registrarCarrera(LinkedHashMap mapaUnico,
                                          HashMap nombresVistos,
                                          String titulo,
@@ -796,7 +936,7 @@ public class Main {
 
         // Deduplicar por nombre + fecha + municipio. El nombre por sí solo no identifica
         // una prueba: puede repetirse en distintas ediciones, localidades o disciplinas.
-        String claveNombre = normalizarTexto(titulo).replaceAll("[^a-z0-9]", "");
+        String claveNombre = claveNombreEvento(titulo);
         String claveFecha = fechaDetectada != null ? fechaDetectada.toString() : "sin-fecha";
         String claveMunicipio = normalizarTexto(municipio).replaceAll("[^a-z0-9]", "");
         String claveEvento = claveNombre + "|" + claveFecha + "|" + claveMunicipio;
@@ -850,6 +990,7 @@ public class Main {
     private static String limpiarTituloCarrera(String raw) {
         if (raw == null) return "";
         String t = raw.replaceAll("\\s+", " ").trim();
+        t = t.replaceFirst("(?i)^cartel\\s+de\\s+", "");
         // Eliminar prefijos tipo "15 nov · 10:00" o "15/11/2026 -" pegados al nombre
         t = t.replaceFirst("^\\d{1,2}\\s+(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*\\s*[·\\-•]?\\s*(?:\\d{1,2}:\\d{2})?\\s*", "");
         t = t.replaceFirst("^\\d{1,2}[/\\-]\\d{1,2}[/\\-]\\d{2,4}\\s*[·\\-•:]?\\s*", "");
