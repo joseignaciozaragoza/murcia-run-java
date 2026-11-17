@@ -378,7 +378,8 @@
     .app-header { background: rgba(250,250,247,.91); border-bottom: 1px solid rgba(224,229,220,.9); }
     .header-inner { min-height: 78px; }
     .brand { gap: 12px; }
-    .brand-mark { width: 45px; height: 45px; border-radius: 15px; background: var(--green-dark); color: #fbfaf5; box-shadow: 0 5px 14px rgba(35,69,51,.13); }
+    .brand-mark { width: 45px; height: 45px; border-radius: 15px; background: transparent; color: #fbfaf5; overflow: hidden; box-shadow: 0 5px 14px rgba(35,69,51,.13); }
+    .brand-mark img { width: 100%; height: 100%; display: block; object-fit: cover; }
     .brand-name { color: #202923; font-size: 21px; font-weight: 790; letter-spacing: -1.05px; }
     .brand-name span { color: var(--orange); }
     .brand-caption { margin-top: 4px; color: #7b857d; font-size: 9px; letter-spacing: 1.05px; }
@@ -548,7 +549,6 @@
       .app-shell { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
       .header-inner { width: calc(100% - 30px); min-height: 65px; }
       .brand-mark { width: 38px; height: 38px; border-radius: 12px; }
-      .brand-mark svg { width: 26px; height: 26px; }
       .brand-name { font-size: 18px; }
       .brand-caption { font-size: 7px; letter-spacing: .9px; }
       .header-actions .button-primary { min-height: 37px; padding: 0 10px; font-size: 10px; }
@@ -650,12 +650,7 @@
     <header class="app-header">
       <div class="header-inner">
         <a class="brand" href="#inicio" aria-label="MurciaRun, ir al inicio" data-nav="home">
-          <span class="brand-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-  <path d="M19 54h27M23 54V43h19v11M25 43V31h15v12M28 31V22h9v9M30 22V16h5v6M32.5 9v7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M27.5 39v-4a5 5 0 0 1 10 0v4M29 27h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-  <path d="M10 57c9-5 17-5 25-1s15 4 20-1" stroke="#E7A16F" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="48" cy="14" r="5" fill="#E7A16F"/>
-</svg></span>
+          <span class="brand-mark" aria-hidden="true"><img src="assets/murciarun-icon.svg" alt="" width="45" height="45"></span>
           <span><span class="brand-name">Murcia<span>Run</span></span><span class="brand-caption">Competiciones · Región de Murcia</span></span>
         </a>
         <nav class="desktop-nav" aria-label="Navegación principal">
@@ -1249,18 +1244,30 @@
       const db = getFirestore(app);
       const snapshot = await getDocs(collection(db, 'carreras'));
       EVENTS = deduplicateLoadedEvents(snapshot.docs.map(mapFirestoreEvent).filter(Boolean));
-      // La lectura de metadatos es independiente: si falla, no debe impedir mostrar los eventos.
+      // Primero se intenta leer el documento global de estado.
+      // Si no está disponible públicamente, se confirma la sincronización con la marca
+      // de tiempo que el recolector escribe en cada evento de la colección pública.
+      const parseSyncDate = (value) => {
+        if (value && typeof value.toDate === 'function') return value.toDate();
+        if (!value) return null;
+        const parsed = value instanceof Date ? value : new Date(value);
+        return Number.isFinite(parsed.getTime()) ? parsed : null;
+      };
       let syncData = null;
       try {
         const syncSnapshot = await getDoc(doc(db, 'estado', 'calendario'));
         syncData = syncSnapshot.exists() ? syncSnapshot.data() : null;
       } catch (syncError) {
-        console.warn('No se pudo consultar la fecha de sincronización:', syncError);
+        console.warn('No se pudo consultar el documento global de sincronización; se comprobarán las fechas de los eventos:', syncError);
       }
-      const syncDate = syncData?.ultima_actualizacion?.toDate
-        ? syncData.ultima_actualizacion.toDate()
-        : (syncData?.ultima_actualizacion ? new Date(syncData.ultima_actualizacion) : null);
-      const validSync = syncDate && Number.isFinite(syncDate.getTime()) && syncData?.estado === 'ok';
+      const metadataDate = parseSyncDate(syncData?.ultima_actualizacion);
+      const metadataConfirmed = Boolean(metadataDate && syncData?.estado === 'ok');
+      const latestEventDate = snapshot.docs.reduce((latest, eventDoc) => {
+        const eventDate = parseSyncDate(eventDoc.data()?.actualizado_el);
+        return eventDate && (!latest || eventDate.getTime() > latest.getTime()) ? eventDate : latest;
+      }, null);
+      const syncDate = metadataConfirmed ? metadataDate : latestEventDate;
+      const validSync = Boolean(syncDate && Number.isFinite(syncDate.getTime()));
       lastSyncLabel = validSync
         ? 'Última actualización: ' + new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(syncDate)
         : 'Última actualización no disponible';
@@ -1269,7 +1276,9 @@
       if (eventsSync) eventsSync.innerHTML = '<span>●</span> ' + escapeHTML(lastSyncLabel);
       if (footerSync) footerSync.textContent = lastSyncLabel;
       const status = document.getElementById('dataStatus');
-      if (status) status.textContent = validSync ? 'Calendario sincronizado · ' + new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(syncDate) : 'Calendario conectado · actualización no confirmada';
+      if (status) status.textContent = validSync
+        ? 'Calendario sincronizado · ' + new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(syncDate)
+        : 'Calendario conectado · fecha de actualización no disponible';
     }
 
     // Inicio de la aplicación.
