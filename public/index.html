@@ -108,6 +108,11 @@
     .icon-button:hover { background: #f0f4ec; transform: translateY(-1px); }
 
     main { width: min(var(--max-width), calc(100% - 48px)); margin: 0 auto; }
+    .back-navigation { display:none; margin: 20px 0 -17px; }
+    .back-navigation.visible { display:block; }
+    .back-button { display:inline-flex; align-items:center; gap:9px; min-height:40px; padding:0 14px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); font-size:12px; font-weight:800; box-shadow:0 3px 10px rgba(20,43,42,.035); transition:background .18s ease, transform .18s ease; }
+    .back-button:hover { background:#eef3e8; transform:translateX(-2px); }
+    .back-button svg { flex:0 0 auto; }
     .view { display: none; padding: 34px 0 26px; animation: viewIn .28s ease both; }
     .view.active { display: block; }
     @keyframes viewIn { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
@@ -666,6 +671,7 @@
     </header>
 
     <main id="mainContent">
+      <div class="back-navigation" id="backNavigation"><button class="back-button" id="backButton" type="button" aria-label="Volver al apartado anterior"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg><span>Volver</span></button></div>
       <!-- VISTA INICIO -->
       <section class="view active" id="view-home" aria-labelledby="homeTitle">
         <div class="hero">
@@ -825,6 +831,7 @@
     const STORAGE_KEYS = { favorites: 'murciarun_favorites_v1', proposals: 'murciarun_proposals_v1' };
     const state = {
       view: 'home',
+      navigationHistory: [],
       search: '',
       locality: 'all',
       category: 'all',
@@ -935,10 +942,16 @@
     }
 
     // Navegación SPA: cambia de sección sin recargar la página.
-    function navigate(view) {
+    function navigate(view, options = {}) {
       const knownViews = ['home', 'events', 'calendar', 'favorites', 'submit'];
       if (!knownViews.includes(view)) view = 'home';
+      const previousView = state.view;
+      if (view !== previousView && options.fromBack !== true) {
+        state.navigationHistory.push(previousView);
+        if (state.navigationHistory.length > 20) state.navigationHistory.shift();
+      }
       state.view = view;
+      $('#backNavigation').classList.toggle('visible', view !== 'home');
       $$('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`));
       $$('[data-nav]').forEach(button => {
         const active = button.dataset.nav === view;
@@ -951,6 +964,11 @@
       if (view === 'submit') $('#eventName').focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (history.replaceState) history.replaceState(null, '', `#${view === 'home' ? 'inicio' : view}`);
+    }
+
+    function goBack() {
+      const previousView = state.navigationHistory.pop() || 'home';
+      navigate(previousView, { fromBack: true });
     }
 
     function renderHome() {
@@ -1089,6 +1107,8 @@
       $('#categoryFilter').innerHTML = `<option value="all">Todas las disciplinas</option>${options}`;
       $('#eventCategory').innerHTML = `<option value="" disabled selected>Selecciona disciplina</option>${options}`;
     }
+
+    $('#backButton').addEventListener('click', goBack);
 
     // Delegación de eventos: tarjetas generadas dinámicamente siguen siendo interactivas.
     document.addEventListener('click', event => {
