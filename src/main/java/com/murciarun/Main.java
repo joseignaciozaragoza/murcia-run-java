@@ -170,6 +170,12 @@ public class Main {
                 }
             }
             if (eliminados % 400 != 0) limpieza.commit().get();
+            // Marca la sincronización global solo después de completar escrituras y limpieza.
+            Map<String, Object> estadoCalendario = new HashMap<>();
+            estadoCalendario.put("ultima_actualizacion", new Date());
+            estadoCalendario.put("eventos_sincronizados", guardados);
+            estadoCalendario.put("estado", "ok");
+            db.collection("estado").document("calendario").set(estadoCalendario, SetOptions.merge()).get();
             System.out.println("Proceso finalizado. Eventos sincronizados: " + guardados
                     + ". Fichas basura eliminadas: " + eliminados + ".");
         } catch (Exception e) {
