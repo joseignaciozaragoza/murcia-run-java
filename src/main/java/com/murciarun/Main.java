@@ -200,7 +200,7 @@ public class Main {
         // MurciaRun consulta exclusivamente las cuatro agendas acordadas.
         // Alcanza Tu Meta: carreras, trail, senderismo y modalidades publicadas allí.
         rastrearPortal(mapaUnico, nombresVistos, "https://www.alcanzatumeta.es/panelmanager/calendario.php?lang=ES", "Alcanza Tu Meta", "Asfalto",
-                new String[]{"/evento/", "/carrera/", "/prueba/", "id=", "acuatlon", "triatlon", "duatlon", "senderismo", "trail", "mtb", "btt", "ciclismo"}, true);
+                new String[]{"/panelmanager/", "/evento/", "/carrera/", "/prueba/", "id=", "acuatlon", "triatlon", "duatlon", "senderismo", "trail", "mtb", "btt", "ciclismo"}, true);
 
         // AsusPuestos: calendario general y páginas de modalidad.
         rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto",
@@ -620,6 +620,9 @@ public class Main {
 
             LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
             int detallesConsultados = 0;
+            int candidatosValidos = 0;
+            int nuevos = 0;
+            int duplicados = 0;
 
             for (Element a : doc.select("a[href]")) {
                 String href = a.attr("abs:href").trim();
@@ -718,9 +721,15 @@ public class Main {
                     imagen = obtenerImagenDetalle(href, titulo);
                     detallesConsultados++;
                 }
+                int totalAntesDeRegistrar = mapaUnico.size();
                 registrarCarrera(mapaUnico, nombresVistos, titulo, href, fuente, municipio, fechaDetectada, modalidad, imagen);
+                candidatosValidos++;
+                if (mapaUnico.size() > totalAntesDeRegistrar) nuevos++;
+                else duplicados++;
             }
-            System.out.println("OK -> " + fuente + " (" + urlPortal + ") -> " + mapaUnico.size() + " acumuladas.");
+            System.out.println("OK -> " + fuente + " | candidatos válidos=" + candidatosValidos
+                    + " | nuevos=" + nuevos + " | duplicados=" + duplicados
+                    + " | total acumulado=" + mapaUnico.size() + ".");
         } catch (Exception e) {
             System.out.println("Aviso " + fuente + ": " + e.getMessage());
         }
@@ -1024,6 +1033,11 @@ public class Main {
             String municipio = detectarMunicipio(label.group(1));
             if (!municipio.equals("Región de Murcia")) return municipio;
         }
+        // En Dorsal21 y otras fuentes, la localidad puede aparecer como texto simple
+        // dentro de la tarjeta, sin una clase HTML de ubicación. Limitar la búsqueda
+        // a la tarjeta evita confundirla con localidades de otras pruebas de la página.
+        String municipioEnTarjeta = detectarMunicipio(ficha.text());
+        if (!municipioEnTarjeta.equals("Región de Murcia")) return municipioEnTarjeta;
         return "Región de Murcia";
     }
 
@@ -1092,6 +1106,8 @@ public class Main {
         alias.put("fuente alamo", "Fuente Álamo");
         alias.put("villanueva del rio segura", "Villanueva del Río Segura");
         alias.put("aguilas", "Águilas");
+        alias.put("algar el", "Cartagena");
+        alias.put("san gines", "Murcia");
         alias.put("los alcazares", "Los Alcázares");
         alias.put("garres y lages", "Murcia");
         alias.put("calabardina", "Águilas");
