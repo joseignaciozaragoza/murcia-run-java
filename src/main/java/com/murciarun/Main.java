@@ -617,6 +617,34 @@ public class Main {
     }
 
 
+    private static boolean esDatoVecinoTarjeta(String texto) {
+        if (texto == null) return false;
+        String limpio = texto.replaceAll("\\s+", " ").trim();
+        if (limpio.isEmpty() || limpio.length() > 80) return false;
+        String normalizado = normalizarTexto(limpio);
+        return !normalizado.matches(".*\\b(carrera|cross|trail|maraton|marcha|ruta|subida|milla|recorre|evento|prueba|competicion)\\b.*");
+    }
+
+    private static String obtenerContextoTarjetaVecinos(Element encabezado) {
+        StringBuilder contexto = new StringBuilder();
+        Element actual = encabezado;
+        for (int nivel = 0; nivel < 5 && actual != null; nivel++) {
+            String texto = actual.text().replaceAll("\\s+", " ").trim();
+            if (!texto.isEmpty() && texto.length() <= 700) contexto.append(" ").append(texto);
+
+            Element previo = actual.previousElementSibling();
+            for (int i = 0; i < 2 && previo != null; i++, previo = previo.previousElementSibling()) {
+                if (esDatoVecinoTarjeta(previo.text())) contexto.append(" ").append(previo.text());
+            }
+            Element siguiente = actual.nextElementSibling();
+            for (int i = 0; i < 2 && siguiente != null; i++, siguiente = siguiente.nextElementSibling()) {
+                if (esDatoVecinoTarjeta(siguiente.text())) contexto.append(" ").append(siguiente.text());
+            }
+            actual = actual.parent();
+        }
+        return normalizarFechaEnTexto(contexto.toString());
+    }
+
     private static String normalizarFechaEnTexto(String texto) {
         if (texto == null) return "";
         return texto
@@ -650,6 +678,8 @@ public class Main {
                 if (!esTituloValido(titulo)) continue;
 
                 Element tarjeta = null;
+                String contextoAlternativo = null;
+                String municipioAlternativo = null;
                 Element actual = encabezado;
                 for (int nivel = 0; nivel < 9 && actual != null; nivel++) {
                     actual = actual.parent();
@@ -664,12 +694,26 @@ public class Main {
                         break;
                     }
                 }
+                // En la primera ficha de Dorsal21, fecha y localidad se publican como
+                // elementos hermanos del título, no dentro del mismo contenedor.
+                if (tarjeta == null && fuente.equals("Dorsal21")) {
+                    String vecinos = obtenerContextoTarjetaVecinos(encabezado);
+                    LocalDate fechaVecinos = parsearFecha(vecinos, hoy);
+                    String municipioVecinos = detectarMunicipio(vecinos);
+                    if (fechaVecinos != null && !municipioVecinos.equals("Región de Murcia")) {
+                        tarjeta = encabezado.parent() != null ? encabezado.parent() : encabezado;
+                        contextoAlternativo = vecinos;
+                        municipioAlternativo = municipioVecinos;
+                    }
+                }
                 if (tarjeta == null) continue;
 
                 tarjetasDetectadas++;
-                String textoCompleto = normalizarFechaEnTexto(tarjeta.text());
+                String textoCompleto = contextoAlternativo != null
+                        ? contextoAlternativo : normalizarFechaEnTexto(tarjeta.text());
                 LocalDate fecha = parsearFecha(textoCompleto, hoy);
-                String municipio = detectarMunicipioFicha(tarjeta);
+                String municipio = municipioAlternativo != null
+                        ? municipioAlternativo : detectarMunicipioFicha(tarjeta);
                 if (fecha == null || fecha.isBefore(hoy) || municipio.equals("Región de Murcia")) continue;
 
                 String clave = normalizarTexto(titulo) + "|" + fecha + "|" + normalizarTexto(municipio);
