@@ -10,10 +10,10 @@
   "theme_color": "#102d2b",
   "icons": [
     {
-      "src": "/assets/murciarun-icon.svg",
+      "src": "/icon.svg?v=20261117-2",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
