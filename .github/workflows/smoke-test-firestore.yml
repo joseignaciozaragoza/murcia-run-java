@@ -26,7 +26,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { initializeApp } from 'firebase/app';
-          import { getFirestore, collection, getDocs } from 'firebase/firestore';
+          import { getFirestore, collection, getDocs, doc, getDoc } from 'firebase/firestore';
           const config = {
             apiKey: 'AIzaSyDST_KCpKKZuQpThDcaA2DiTs7RCIQp30A',
             authDomain: 'murcia-run.firebaseapp.com',
@@ -39,5 +39,22 @@ jobs:
           const db = getFirestore(app);
           const snapshot = await getDocs(collection(db, 'carreras'));
           console.log('LECTURA_PUBLICA_OK: Firestore ha devuelto ' + snapshot.size + ' documentos de carreras.');
+          const timestamps = snapshot.docs.map(item => {
+            const raw = item.data().actualizado_el;
+            if (!raw) return null;
+            const value = typeof raw.toDate === 'function' ? raw.toDate() : new Date(raw);
+            return Number.isFinite(value.getTime()) ? value : null;
+          }).filter(Boolean);
+          if (!timestamps.length) throw new Error('No hay fechas de actualización públicas en los eventos.');
+          const latest = new Date(Math.max(...timestamps.map(value => value.getTime())));
+          console.log('ULTIMA_ACTUALIZACION_PUBLICA_OK: ' + latest.toISOString());
+          try {
+            const statusSnapshot = await getDoc(doc(db, 'estado', 'calendario'));
+            console.log(statusSnapshot.exists()
+              ? 'METADATOS_PUBLICOS_OK: el documento estado/calendario es accesible.'
+              : 'METADATOS_NO_ENCONTRADOS: se usará la fecha guardada en los eventos.');
+          } catch (error) {
+            console.warn('METADATOS_NO_ACCESIBLES: ' + error.message + '. La web usará la fecha guardada en los eventos.');
+          }
           process.exit(0);
           NODE
