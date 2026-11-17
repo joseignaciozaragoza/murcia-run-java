@@ -1,7 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" rx="112" fill="#07162b"/>
-<path d="M352 72v48m-28 0h56m-49 0v-27l21-24 21 24v27m-42 0v74m42-74v74m-54-3h66m-57 0v25m48-25v25m-61 0h74" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M111 344 205 221l53 40 57-55 56 22 30-25" fill="none" stroke="#fff" stroke-width="39" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="320" cy="161" r="24" fill="#ff641f"/>
-<path d="M88 405c100-86 211-120 338-101" fill="none" stroke="#ff641f" stroke-width="34" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Icono MurciaRun con torre y zapatilla deportiva">
+  <rect width="64" height="64" rx="18" fill="#294B39"/>
+  <circle cx="49" cy="14" r="6" fill="#E7A16F"/>
+  <path d="M17 53h30M22 53V42h20v11M24 42V30h16v12M27 30V21h10v9M29 21V15h6v6M32 9v6" fill="none" stroke="#FAF9F4" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M27.5 38v-4a4.5 4.5 0 0 1 9 0v4" fill="none" stroke="#FAF9F4" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M38.8 47.3c2.1-.2 3.9-1.2 5.2-2.8l1.5-1.8c.7-.8 1.8-.6 2.3.3l2.1 3.4c1.1 1.8 3.1 2.8 5.2 3l2.4.2c1 .1 1.8.9 1.8 1.9v.8c0 .8-.7 1.4-1.5 1.4H40.3c-1.3 0-2.3-1-2.3-2.3v-1.8c0-.9.3-1.7.8-2.3Z" fill="#FAF9F4" stroke="#FAF9F4" stroke-width=".45" stroke-linejoin="round"/>
+  <path d="M38.2 51.8c.5 1.3 1.4 1.9 2.8 1.9h17.2c.8 0 1.4-.4 1.7-1.1" fill="none" stroke="#E7A16F" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="m46 46.4 2 .7m-3.4.4 2 .7" fill="none" stroke="#294B39" stroke-width=".8" stroke-linecap="round"/>
+  <path d="M9 58c9-5 17-5 25-1s15 4 21-1" fill="none" stroke="#E7A16F" stroke-width="3.2" stroke-linecap="round"/>
 </svg>
