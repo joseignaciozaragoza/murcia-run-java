@@ -842,7 +842,7 @@ public class Main {
         c.put("modalidad", modalidad);
         // Escribir también null para retirar carteles antiguos que se asociaron por error.
         c.put("imagen", imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://")) ? imagen : null);
-        c.put("actualizado_el", new Date().toString());
+        c.put("actualizado_el", new Date().toInstant().toString());
         nombresVistos.put(claveEvento, c);
         mapaUnico.put(href, c);
     }
