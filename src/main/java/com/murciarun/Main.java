@@ -199,8 +199,8 @@ public class Main {
 
         // MurciaRun consulta exclusivamente las cuatro agendas acordadas.
         // Alcanza Tu Meta: carreras, trail, senderismo y modalidades publicadas allí.
-        rastrearPortal(mapaUnico, nombresVistos, "https://www.alcanzatumeta.es/panelmanager/calendario.php?lang=ES", "Alcanza Tu Meta", "Asfalto",
-                new String[]{"/panelmanager/", "/evento/", "/carrera/", "/prueba/", "id=", "acuatlon", "triatlon", "duatlon", "senderismo", "trail", "mtb", "btt", "ciclismo"}, true);
+        rastrearPortal(mapaUnico, nombresVistos, "https://www.alcanzatumeta.es/calendario", "Alcanza Tu Meta", "Asfalto",
+                new String[]{"/"}, true);
 
         // AsusPuestos: calendario general y páginas de modalidad.
         rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto",
@@ -629,6 +629,16 @@ public class Main {
                 if (!href.startsWith("http") || href.equals(urlPortal) || href.contains("#")) continue;
 
                 String hrefLower = href.toLowerCase();
+                if (fuente.equals("Alcanza Tu Meta")) {
+                    try {
+                        java.net.URI uriEvento = java.net.URI.create(href);
+                        String ruta = uriEvento.getPath() == null ? "" : uriEvento.getPath();
+                        if (!uriEvento.getHost().equalsIgnoreCase("www.alcanzatumeta.es")
+                                && !uriEvento.getHost().equalsIgnoreCase("alcanzatumeta.es")) continue;
+                        if (ruta.isEmpty() || ruta.equals("/") || ruta.substring(1).contains("/")) continue;
+                        if (ruta.equalsIgnoreCase("/calendario") || ruta.equalsIgnoreCase("/resultados")) continue;
+                    } catch (Exception urlInvalida) { continue; }
+                }
                 // Excluir enlaces secundarios de inscritos, espera, resultados o redes
                 if (hrefLower.contains("facebook.com") || hrefLower.contains("instagram.com") ||
                     hrefLower.contains("twitter.com") || hrefLower.contains("whatsapp.com") ||
