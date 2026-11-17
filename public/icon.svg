@@ -1,10 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Icono MurciaRun con torre y zapatilla deportiva">
-  <rect width="64" height="64" rx="18" fill="#294B39"/>
-  <circle cx="49" cy="14" r="6" fill="#E7A16F"/>
-  <path d="M17 53h30M22 53V42h20v11M24 42V30h16v12M27 30V21h10v9M29 21V15h6v6M32 9v6" fill="none" stroke="#FAF9F4" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M27.5 38v-4a4.5 4.5 0 0 1 9 0v4" fill="none" stroke="#FAF9F4" stroke-width="2.3" stroke-linecap="round"/>
-  <path d="M38.8 47.3c2.1-.2 3.9-1.2 5.2-2.8l1.5-1.8c.7-.8 1.8-.6 2.3.3l2.1 3.4c1.1 1.8 3.1 2.8 5.2 3l2.4.2c1 .1 1.8.9 1.8 1.9v.8c0 .8-.7 1.4-1.5 1.4H40.3c-1.3 0-2.3-1-2.3-2.3v-1.8c0-.9.3-1.7.8-2.3Z" fill="#FAF9F4" stroke="#FAF9F4" stroke-width=".45" stroke-linejoin="round"/>
-  <path d="M38.2 51.8c.5 1.3 1.4 1.9 2.8 1.9h17.2c.8 0 1.4-.4 1.7-1.1" fill="none" stroke="#E7A16F" stroke-width="1.5" stroke-linecap="round"/>
-  <path d="m46 46.4 2 .7m-3.4.4 2 .7" fill="none" stroke="#294B39" stroke-width=".8" stroke-linecap="round"/>
-  <path d="M9 58c9-5 17-5 25-1s15 4 21-1" fill="none" stroke="#E7A16F" stroke-width="3.2" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Icono MurciaRun con torre y zapatilla de running ilustrada">
+<rect width="64" height="64" rx="18" fill="#294B39"/>
+<circle cx="49" cy="14" r="6" fill="#E7A16F"/>
+<path d="M17 53h30M22 53V42h20v11M24 42V30h16v12M27 30V21h10v9M29 21V15h6v6M32 9v6" fill="none" stroke="#FAF9F4" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M27.5 38v-4a4.5 4.5 0 0 1 9 0v4" fill="none" stroke="#FAF9F4" stroke-width="2.3" stroke-linecap="round"/>
+<path d="M36.2 47.9c2.8-.9 4.7-3 6-5.6l1.4-2.8c.5-1 1.8-1.2 2.6-.4l4.4 4.5c1.6 1.6 3.5 2.5 5.7 3l2.2.5c1.4.3 2.2 1.3 2.2 2.7v1.8c0 1.3-.9 2.1-2.3 2.1H40.2c-2.8 0-4.6-1.5-4.6-3.8v-.7c0-.6.2-1 .6-1.3Z" fill="#FAF9F4" stroke="#294B39" stroke-width="1.05" stroke-linejoin="round"/>
+<path d="M40.1 48.1c2.3-1.5 3.7-3.7 5-6.2l.9-1.7 3.2 3.2-2.9 5.2-6.2 1.3Z" fill="#8EA58C" stroke="#294B39" stroke-width=".75" stroke-linejoin="round"/>
+<path d="m49 44.4 3.1 2.8m-5.2-.4 3.2 2.6m-5.8-.5 3 2.1" fill="none" stroke="#294B39" stroke-width="1.05" stroke-linecap="round"/>
+<path d="M37.1 51.6c1 1.2 2.2 1.7 4 1.7h15.1c1.3 0 2.3-.5 2.8-1.5" fill="none" stroke="#E7A16F" stroke-width="2" stroke-linecap="round"/>
+<path d="m43 51.7 1.7.1m5.2.1 1.7.1" stroke="#294B39" stroke-width=".75" stroke-linecap="round"/>
 </svg>
