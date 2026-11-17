@@ -225,8 +225,43 @@ public class Main {
                 new String[]{"/evento/", "/carrera/", "/prueba/", "/inscripcion/", "mtb", "btt", "ciclismo", "acuatlon", "triatlon", "duatlon"}, true);
         rastrearTarjetasPortal(mapaUnico, nombresVistos, "https://www.dorsal21.com/", "Dorsal21", "Asfalto");
 
+        completarCartelesFaltantes(mapaUnico);
         return new ArrayList(mapaUnico.values());
     }
+
+    // Segunda pasada exclusiva de carteles: cubre fichas que quedaron fuera del límite
+    // de consultas inicial y eventos capturados desde tarjetas sin imagen incrustada.
+    private static void completarCartelesFaltantes(LinkedHashMap mapaUnico) {
+        int consultadas = 0;
+        int completadas = 0;
+        for (Object obj : mapaUnico.values()) {
+            HashMap evento = (HashMap) obj;
+            Object imagenActual = evento.get("imagen");
+            if (imagenActual instanceof String
+                    && (((String) imagenActual).startsWith("https://")
+                    || ((String) imagenActual).startsWith("http://"))) continue;
+
+            String fuente = String.valueOf(evento.get("fuente"));
+            if (!esFuenteAutorizada(fuente)) continue;
+            String url = String.valueOf(evento.getOrDefault("url_inscripcion", "")).trim();
+            if ((!url.startsWith("https://") && !url.startsWith("http://"))
+                    || url.contains("#murciarun-")) continue;
+
+            String nombre = String.valueOf(evento.get("nombre"));
+            consultadas++;
+            String imagen = obtenerImagenDetalle(url, nombre);
+            if (imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
+                evento.put("imagen", imagen);
+                completadas++;
+                System.out.println("CARTEL_RECUPERADO -> " + nombre + " | " + fuente + " | " + imagen);
+            } else {
+                System.out.println("CARTEL_PENDIENTE -> " + nombre + " | " + fuente + " | " + url);
+            }
+        }
+        System.out.println("CARTEL_BACKFILL -> fichas consultadas=" + consultadas
+                + " | carteles recuperados=" + completadas + ".");
+    }
+
     private static String obtenerTituloDetalle(String url) {
         try {
             Document doc = Jsoup.connect(url).userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)").timeout(10000).get();
@@ -296,17 +331,23 @@ public class Main {
     }
 
     private static String extraerImagenDePagina(Document doc, String tituloEsperado) {
-        Element metaTitulo = doc.selectFirst("meta[property=og:title], meta[name=twitter:title]");
-        String tituloFicha = metaTitulo != null ? metaTitulo.attr("content") : "";
-        if (tituloFicha.trim().isEmpty()) {
-            Element h1 = doc.selectFirst("h1");
-            if (h1 != null) tituloFicha = h1.text();
+        // Algunas fichas publican un título genérico en Open Graph, pero el H1 sí identifica
+        // la prueba. Comprobar todos los títulos antes de aceptar imágenes de la página.
+        boolean coincideFicha = false;
+        for (Element metaTitulo : doc.select("meta[property=og:title], meta[name=twitter:title]")) {
+            if (coincideTituloEvento(tituloEsperado, metaTitulo.attr("content"))) {
+                coincideFicha = true;
+                break;
+            }
         }
-        if (tituloFicha.trim().isEmpty()) tituloFicha = doc.title();
+        if (!coincideFicha) {
+            Element h1 = doc.selectFirst("h1");
+            if (h1 != null) coincideFicha = coincideTituloEvento(tituloEsperado, h1.text());
+        }
+        if (!coincideFicha) coincideFicha = coincideTituloEvento(tituloEsperado, doc.title());
+        if (!coincideFicha) return null;
 
-        // Evita asociar imágenes de una plataforma o de otra prueba.
-        if (!coincideTituloEvento(tituloEsperado, tituloFicha)) return null;
-
+        // Primero, metadatos sociales específicos de la ficha.
         for (Element meta : doc.select(
                 "meta[property=og:image], meta[property=og:image:secure_url], " +
                 "meta[name=twitter:image], meta[name=twitter:image:src], " +
@@ -317,37 +358,73 @@ public class Main {
             if (esImagenCartelValida(image, contexto)) return image;
         }
 
+        // Algunas webs enlazan el cartel a tamaño completo desde un botón o una miniatura
+        // y dejan la URL real en el href, fuera del src de la etiqueta img.
+        for (Element enlace : doc.select("a[href]")) {
+            String raw = enlace.attr("href");
+            String contexto = enlace.text() + " " + enlace.className() + " "
+                    + enlace.attr("aria-label") + " " + enlace.attr("title") + " "
+                    + enlace.select("img").attr("alt") + " " + raw;
+            String normalizado = normalizarTexto(contexto + " " + raw);
+            boolean rutaCartel = normalizado.contains("cartel") || normalizado.contains("poster");
+            String image = resolverUrlImagen(doc.location(), raw);
+            boolean enlaceImagenConMiniatura = enlace.select("img").size() > 0 && esRutaImagen(image);
+            if (esImagenCartelValida(image, contexto) && (rutaCartel || enlaceImagenConMiniatura)) {
+                return image;
+            }
+        }
+
+        // No todas las plataformas usan article/main ni los mismos atributos de carga
+        // diferida. Revisar las imágenes de la ficha y sus variantes responsive.
         LinkedHashSet<Element> imagenes = new LinkedHashSet<>();
         imagenes.addAll(doc.select(
-                "article img, main img, .entry-content img, .event-content img, " +
+                "article img, main img, figure img, .entry-content img, .event-content img, " +
                 ".event-detail img, .event-description img, .elementor-widget-theme-post-content img, " +
-                "[itemprop=articleBody] img, .event img, .race img, .poster img"));
+                "[itemprop=articleBody] img, .event img, .race img, .poster img, img"));
+        String imagenAlternativa = null;
         for (Element img : imagenes) {
             String raw = img.attr("data-src");
             if (raw.isEmpty()) raw = img.attr("data-lazy-src");
             if (raw.isEmpty()) raw = img.attr("data-original");
+            if (raw.isEmpty()) raw = img.attr("data-full-src");
+            if (raw.isEmpty()) raw = img.attr("data-zoom-image");
+            if (raw.isEmpty()) raw = img.attr("data-srcset");
+            if (raw.isEmpty()) raw = img.attr("data-lazy-srcset");
             if (raw.isEmpty()) raw = img.attr("src");
-            if (raw.isEmpty() && !img.attr("srcset").isEmpty()) {
-                raw = img.attr("srcset").split(",")[0].trim().split("\\s+")[0];
-            }
+            if (raw.isEmpty()) raw = extraerUrlSrcset(img.attr("srcset"));
+            if (raw.isEmpty()) raw = extraerUrlSrcset(img.attr("data-srcset"));
             String image = resolverUrlImagen(doc.location(), raw);
             String contexto = img.attr("alt") + " " + img.attr("title") + " "
-                    + img.className() + " " + img.parent().text();
+                    + img.attr("class") + " " + img.attr("id") + " "
+                    + img.parent().attr("class") + " " + img.parent().attr("title") + " " + image;
             if (!esImagenCartelValida(image, contexto)) continue;
 
             int width = parsearDimensionImagen(img.attr("width"));
             int height = parsearDimensionImagen(img.attr("height"));
-            String contextoNormalizado = normalizarTexto(contexto + " " + image);
+            String contextoNormalizado = normalizarTexto(contexto);
             boolean identificadaComoCartel = contextoNormalizado.contains("cartel")
                     || contextoNormalizado.contains("poster")
                     || contextoNormalizado.contains("imagen del evento")
-                    || contextoNormalizado.contains("prueba")
-                    || contextoNormalizado.contains("evento");
+                    || contextoNormalizado.contains("imagen prueba")
+                    || normalizarTexto(image).contains("uploads cartel")
+                    || normalizarTexto(image).contains("/cartel/");
             if ((width > 0 && width < 160) || (height > 0 && height < 160)) continue;
-            if (!identificadaComoCartel && ((width > 0 && width < 240) || (height > 0 && height < 220))) continue;
-            return image;
+            if (identificadaComoCartel) return image;
+
+            boolean dentroDelContenido = img.parents().select(
+                    "article, main, figure, .entry-content, .event-content, .event-detail, " +
+                    ".event-description, [itemprop=articleBody], .poster, .event-image, .event-poster").size() > 0;
+            if (!dentroDelContenido) continue;
+            if ((width > 0 && width < 240) || (height > 0 && height < 220)) continue;
+            if (imagenAlternativa == null) imagenAlternativa = image;
         }
-        return null;
+        return imagenAlternativa;
+    }
+
+    private static boolean esRutaImagen(String url) {
+        if (url == null) return false;
+        String ruta = url.toLowerCase(Locale.ROOT).split("[?#]", 2)[0];
+        return ruta.matches(".*\\.(jpg|jpeg|png|webp|avif|gif|bmp)$");
     }
 
     private static String resolverUrlImagen(String base, String candidata) {
@@ -385,6 +462,16 @@ public class Main {
         catch (Exception e) { return 0; }
     }
 
+
+    private static String extraerUrlSrcset(String srcset) {
+        if (srcset == null || srcset.trim().isEmpty()) return "";
+        String elegida = "";
+        for (String opcion : srcset.split(",")) {
+            String[] partes = opcion.trim().split("\\s+");
+            if (partes.length > 0 && !partes[0].trim().isEmpty()) elegida = partes[0].trim();
+        }
+        return elegida;
+    }
 
     private static boolean coincideTituloEvento(String esperado, String publicado) {
         String e = normalizarTexto(esperado);
