@@ -1,11 +1,11 @@
 name: Actualización diaria MurciaRun
 
 on:
-  # GitHub cron usa UTC. Ejecutamos a las 04:00 y 05:00 UTC y comprobamos
-  # Europe/Madrid para que solo se ejecute a las 06:00 locales todo el año.
+  # GitHub Actions puede retrasar los eventos schedule. Reintentamos cada hora
+  # durante la mañana y el guardado evita ejecutar el scraper más de una vez
+  # por día local en Europe/Madrid.
   schedule:
-    - cron: '0 4 * * *'
-    - cron: '0 5 * * *'
+    - cron: '0 4-14 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -16,33 +16,56 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: murciarun-scraper
   cancel-in-progress: false
 
 jobs:
-  comprobar-hora-local:
+  comprobar-si-procede:
     if: ${{ github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     outputs:
-      ejecutar: ${{ steps.hora.outputs.ejecutar }}
+      ejecutar: ${{ steps.guard.outputs.ejecutar }}
     steps:
-      - name: Comprobar que son las 06:00 en España
-        id: hora
+      - name: Evitar ejecuciones repetidas y tolerar retrasos de GitHub
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
+          FECHA_LOCAL="$(TZ=Europe/Madrid date +'%F')"
           HORA_LOCAL="$(TZ=Europe/Madrid date +'%H')"
-          echo "Hora en Europe/Madrid: $HORA_LOCAL"
-          if [ "$HORA_LOCAL" = "06" ]; then
-            echo "ejecutar=true" >> "$GITHUB_OUTPUT"
-          else
+          echo "Fecha/hora en Europe/Madrid: $FECHA_LOCAL $HORA_LOCAL"
+
+          if [ "$HORA_LOCAL" -lt 06 ]; then
+            echo "Aún no son las 06:00 en España; se esperará a otra ejecución programada."
             echo "ejecutar=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
+          RUNS="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/scraper.yml/runs?event=schedule&per_page=100")"
+          while IFS=$'\t' read -r RUN_ID CREATED_AT; do
+            [ -n "$RUN_ID" ] || continue
+            [ "$RUN_ID" = "$GITHUB_RUN_ID" ] && continue
+            FECHA_RUN="$(TZ=Europe/Madrid date -d "$CREATED_AT" +'%F')"
+            [ "$FECHA_RUN" = "$FECHA_LOCAL" ] || continue
+
+            JOBS="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100")"
+            if echo "$JOBS" | jq -e '.jobs[] | select(.name == "ejecutar-bot-java" and .conclusion == "success")' >/dev/null; then
+              echo "El scraper ya terminó correctamente hoy ($FECHA_LOCAL), ejecución $RUN_ID."
+              echo "ejecutar=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done < <(echo "$RUNS" | jq -r '.workflow_runs[] | [.id, .created_at] | @tsv')
+
+          echo "No hay una sincronización correcta hoy; se ejecutará el scraper."
+          echo "ejecutar=true" >> "$GITHUB_OUTPUT"
+
   ejecutar-bot-java:
-    needs: comprobar-hora-local
-    if: ${{ always() && (github.event_name != 'schedule' || needs.comprobar-hora-local.outputs.ejecutar == 'true') }}
+    needs: comprobar-si-procede
+    if: ${{ always() && (github.event_name != 'schedule' || needs.comprobar-si-procede.outputs.ejecutar == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
