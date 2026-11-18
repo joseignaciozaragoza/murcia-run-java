@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102d2b">
+  <meta name="description" content="Política de privacidad de MurciaRun. Información sobre el tratamiento de datos y el almacenamiento local.">
+  <title>Política de privacidad · MurciaRun</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <style>
+    :root{color-scheme:light;--ink:#142b2a;--muted:#64736e;--paper:#f5f7f3;--surface:#fff;--line:#e5ebe5;--green:#c8f169;--teal:#102d2b;--green-dark:#315c36}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+    a{color:#416b3b;text-underline-offset:3px}
+    .top{background:var(--teal);color:#fff}
+    .top-inner{width:min(900px,calc(100% - 40px));margin:auto;min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:18px}
+    .brand{font-weight:900;font-size:20px;letter-spacing:-.7px;text-decoration:none;color:#fff}
+    .brand span{color:var(--green)}
+    .back{color:#e4f0dc;font-size:13px;font-weight:750;text-decoration:none}
+    main{width:min(900px,calc(100% - 40px));margin:42px auto 64px}
+    .eyebrow{margin:0 0 8px;color:#628344;font-size:11px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase}
+    h1{margin:0;color:var(--ink);font-size:clamp(32px,5vw,46px);line-height:1.08;letter-spacing:-1.8px}
+    .updated{margin:12px 0 25px;color:#84918b;font-size:12px}
+    .intro{margin:0 0 25px;padding:22px 24px;border:1px solid #dfe8d9;border-radius:18px;background:#edf3e7;color:#43564c}
+    .content{padding:clamp(22px,4vw,38px);border:1px solid var(--line);border-radius:22px;background:var(--surface);box-shadow:0 12px 34px rgba(20,43,42,.045)}
+    h2{margin:30px 0 8px;font-size:19px;line-height:1.3;letter-spacing:-.4px}
+    h2:first-child{margin-top:0}
+    p{margin:8px 0;color:#4e605a}
+    ul{margin:8px 0 12px;padding-left:22px;color:#4e605a}
+    li{margin:6px 0}
+    .contact{margin-top:28px;padding:19px 20px;border-radius:15px;background:#f3f6f0}
+    .contact p{margin:4px 0}
+    footer{width:min(900px,calc(100% - 40px));margin:0 auto;padding:20px 0 30px;border-top:1px solid var(--line);color:#87938d;font-size:11px}
+    @media(max-width:560px){.top-inner{min-height:66px}.brand{font-size:18px}.back{font-size:12px}main{margin-top:30px}.content{padding:22px 18px}.intro{padding:18px}}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="/">Murcia<span>Run</span></a>
+      <a class="back" href="/">← Volver a la aplicación</a>
+    </div>
+  </header>
+  <main>
+    <p class="eyebrow">Información legal</p>
+    <h1>Política de privacidad</h1>
+    <p class="updated">Última actualización: 18 de noviembre de 2026</p>
+    <p class="intro">En MurciaRun respetamos tu privacidad. Esta política explica qué información utiliza la aplicación, qué datos permanecen únicamente en tu dispositivo y qué servicios tecnológicos intervienen para mostrar el calendario deportivo.</p>
+
+    <section class="content">
+      <h2>1. Responsable de la aplicación</h2>
+      <p><strong>Responsable:</strong> José Ignacio Zaragoza Asensio</p>
+      <p><strong>Domicilio:</strong> C/ Marín Menú, 21, bajo, Águilas, Murcia, España.</p>
+      <p><strong>Correo electrónico:</strong> <a href="mailto:churuvito@gmail.com">churuvito@gmail.com</a></p>
+
+      <h2>2. Cómo funciona MurciaRun</h2>
+      <p>MurciaRun reúne información pública sobre carreras, pruebas de running, trail, senderismo y otras competiciones deportivas de la Región de Murcia. La versión actual no requiere crear una cuenta ni registrarse para consultar el calendario.</p>
+      <p>La aplicación consulta Firebase/Cloud Firestore para mostrar los eventos y la información técnica sobre la última sincronización del calendario. La consulta se realiza sobre información pública del calendario; MurciaRun no utiliza esa conexión para guardar en Firebase tus favoritos ni las propuestas que introduces en el formulario.</p>
+
+      <h2>3. Datos que se almacenan en tu dispositivo</h2>
+      <p>Para que puedas utilizar determinadas funciones, MurciaRun guarda algunos datos en el almacenamiento local del navegador o de la aplicación:</p>
+      <ul>
+        <li><strong>Favoritos:</strong> identificadores de los eventos que marcas para consultarlos más adelante.</li>
+        <li><strong>Propuestas de eventos:</strong> los datos que introduces voluntariamente en el formulario, que pueden incluir nombre del evento, fecha, localidad, disciplina, correo electrónico de contacto, descripción y enlaces.</li>
+      </ul>
+      <p>Estos datos se guardan únicamente en tu propio dispositivo mediante almacenamiento local. El formulario de propuestas no envía la información a un servidor ni la transmite a MurciaRun. Puedes borrar estos datos desde las opciones de almacenamiento del navegador o de la aplicación; al borrar los datos de la aplicación o desinstalarla también pueden eliminarse.</p>
+      <p>MurciaRun también utiliza una caché técnica (service worker) para cargar los recursos básicos de la aplicación y facilitar su funcionamiento. No se utiliza para crear perfiles publicitarios.</p>
+
+      <h2>4. Datos tratados al consultar el calendario</h2>
+      <p>Al cargar el calendario, el dispositivo se conecta a los servicios de Google Firebase para leer los eventos públicos y el estado de sincronización. Como ocurre al utilizar cualquier servicio conectado a Internet, Google puede recibir datos técnicos de la conexión —por ejemplo, dirección IP, información del navegador o del dispositivo y registros necesarios para prestar, proteger y mantener el servicio— conforme a sus propias condiciones y políticas.</p>
+      <p>La aplicación no crea perfiles de usuario en Firebase ni envía allí los favoritos o las propuestas guardadas localmente.</p>
+
+      <h2>5. Comunicaciones por correo electrónico</h2>
+      <p>Si contactas con el responsable por correo electrónico, se tratarán la dirección desde la que escribes, el contenido del mensaje y los datos que decidas incluir, únicamente para atender y responder tu consulta y realizar el seguimiento necesario. Estos datos se conservarán durante el tiempo necesario para gestionar la comunicación y, cuando corresponda, durante los plazos legales aplicables.</p>
+
+      <h2>6. Finalidades y bases jurídicas</h2>
+      <ul>
+        <li>Guardar favoritos y propuestas en el dispositivo: prestar las funciones que solicitas al utilizar la aplicación.</li>
+        <li>Consultar y mostrar el calendario deportivo: permitir el funcionamiento de MurciaRun y mantener disponible la información pública de los eventos.</li>
+        <li>Responder mensajes enviados voluntariamente: atender las consultas recibidas y mantener la comunicación solicitada.</li>
+        <li>Seguridad y funcionamiento técnico: mantener la disponibilidad, integridad y seguridad de la aplicación y de los servicios utilizados.</li>
+      </ul>
+
+      <h2>7. Proveedores y destinatarios</h2>
+      <p>MurciaRun utiliza servicios de <strong>Google Firebase y Firebase Hosting</strong> para alojar la aplicación y consultar el calendario. Google puede tratar los datos técnicos necesarios para prestar esos servicios como proveedor tecnológico. Puedes consultar la <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener noreferrer">información de privacidad de Firebase</a> y la <a href="https://policies.google.com/privacy?hl=es" target="_blank" rel="noopener noreferrer">Política de Privacidad de Google</a>.</p>
+      <p>MurciaRun no vende datos personales ni los comparte con empresas de publicidad. Cuando accedas a enlaces de organizadores o a recursos alojados en páginas externas, la navegación quedará sujeta a las políticas de privacidad de esos terceros.</p>
+
+      <h2>8. Transferencias internacionales</h2>
+      <p>Los proveedores tecnológicos pueden tratar datos técnicos en infraestructuras ubicadas en distintos países. Cuando se produzcan transferencias internacionales de datos personales, deberán realizarse conforme a la normativa aplicable y con las garantías exigidas por el Reglamento General de Protección de Datos y las condiciones del proveedor.</p>
+
+      <h2>9. Conservación de la información</h2>
+      <p>Los favoritos y las propuestas permanecen en el almacenamiento local del dispositivo hasta que los elimines o borres los datos de la aplicación o del navegador. Los datos incluidos en un correo de contacto se conservan durante el tiempo necesario para responder y gestionar la solicitud, sin perjuicio de los plazos legales que puedan resultar aplicables. La información pública del calendario se conserva según las necesidades de actualización del servicio.</p>
+
+      <h2>10. Tus derechos</h2>
+      <p>Cuando se traten datos personales que te conciernan, puedes solicitar el acceso, rectificación, supresión, limitación del tratamiento, oposición y, cuando proceda, portabilidad. También puedes retirar un consentimiento cuando el tratamiento se base en él, sin que ello afecte a la licitud del tratamiento previo.</p>
+      <p>Para ejercer tus derechos, escribe a <a href="mailto:churuvito@gmail.com">churuvito@gmail.com</a> e indica qué solicitud deseas realizar. Si consideras que tus derechos no han sido atendidos, puedes presentar una reclamación ante la <a href="https://www.aepd.es/" target="_blank" rel="noopener noreferrer">Agencia Española de Protección de Datos (AEPD)</a>.</p>
+
+      <h2>11. Menores de edad</h2>
+      <p>MurciaRun es una aplicación de información deportiva de carácter general y no solicita crear cuentas ni introducir datos personales para consultar el calendario. Si un menor o su representante considera que se han facilitado datos personales por correo electrónico, puede contactar con el responsable para solicitar su revisión o eliminación cuando corresponda.</p>
+
+      <h2>12. Seguridad y cambios en esta política</h2>
+      <p>Se aplican medidas técnicas razonables para mantener la seguridad y disponibilidad de la aplicación y de los servicios utilizados. Ningún sistema conectado a Internet puede garantizar una seguridad absoluta.</p>
+      <p>Esta política podrá actualizarse si cambian las funciones de MurciaRun, los proveedores utilizados o las obligaciones legales. La versión vigente estará disponible en esta misma dirección e indicará su fecha de actualización.</p>
+
+      <div class="contact">
+        <strong>Contacto sobre privacidad</strong>
+        <p>José Ignacio Zaragoza Asensio</p>
+        <p><a href="mailto:churuvito@gmail.com">churuvito@gmail.com</a></p>
+      </div>
+    </section>
+  </main>
+  <footer>© 2026 MurciaRun · Deporte en movimiento</footer>
+</body>
+</html>
