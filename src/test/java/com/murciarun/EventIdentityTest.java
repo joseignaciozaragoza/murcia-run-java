@@ -63,6 +63,20 @@ class EventIdentityTest {
     }
 
     @Test
+    void urlPublicaAlcanzaSeNormalizaSinParametrosNiBarraFinal() {
+        assertEquals("https://www.alcanzatumeta.es/media-maraton-cieza",
+                Main.normalizarUrlAlcanzaTuMeta("http://alcanzatumeta.es/media-maraton-cieza/?utm_source=calendario"));
+    }
+
+    @Test
+    void rutasInternasDeAlcanzaNoSeImportanComoEventos() {
+        assertNull(Main.normalizarUrlAlcanzaTuMeta("https://www.alcanzatumeta.es/panelmanager/media-maraton-cieza"));
+        assertNull(Main.normalizarUrlAlcanzaTuMeta("https://www.alcanzatumeta.es/media-maraton-cieza/inscripcion-previa"));
+        assertNull(Main.normalizarUrlAlcanzaTuMeta("https://www.alcanzatumeta.es/calendario"));
+        assertNull(Main.normalizarUrlAlcanzaTuMeta("https://otro-dominio.test/media-maraton-cieza"));
+    }
+
+    @Test
     void eventoSinMunicipioSeConservaConIdentificadorDeFuenteEstable() {
         String url = "https://ejemplo.test/evento/123";
         assertEquals(Main.construirIdDocumentoEvento("", url),
