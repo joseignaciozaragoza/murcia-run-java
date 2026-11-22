@@ -1,11 +1,12 @@
 name: Actualización diaria MurciaRun
 
 on:
-  # GitHub Actions puede retrasar los eventos schedule. Reintentamos cada hora
-  # durante la mañana y el guardado evita ejecutar el scraper más de una vez
-  # por día local en Europe/Madrid.
+  # Evitar el minuto 00, donde GitHub concentra muchos schedules y puede retrasarlos.
+  # Reintentar cada 30 minutos entre las 06:07 y las 16:37 hora peninsular;
+  # el guardado impide ejecutar el scraper más de una vez por día local.
+  # En UTC se cubren ambos cambios estacionales: 06:07 local es 05:07 CET o 04:07 CEST.
   schedule:
-    - cron: '0 4-14 * * *'
+    - cron: '7,37 4-14 * * *'
   workflow_dispatch:
   push:
     branches: [main]
