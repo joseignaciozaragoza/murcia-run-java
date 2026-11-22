@@ -129,6 +129,28 @@ public class Main {
             }
 
             System.out.println("Sincronizando " + carreras.size() + " eventos válidos...");
+            // Indexar documentos existentes por identidad real del evento. Se reutiliza
+            // el documento que ya tenga cartel para no crear otra ficha al cambiar la URL fuente.
+            Map<String, String> documentoPorEvento = new HashMap<>();
+            Map<String, Boolean> cartelPorEvento = new HashMap<>();
+            for (QueryDocumentSnapshot existente : db.collection("carreras").get().get().getDocuments()) {
+                String nombreExistente = String.valueOf(existente.getString("nombre") == null ? "" : existente.getString("nombre"));
+                String fechaExistente = String.valueOf(existente.getString("fecha") == null ? "" : existente.getString("fecha"));
+                String municipioExistente = existente.getString("municipio");
+                if (municipioExistente == null || municipioExistente.trim().isEmpty()) municipioExistente = existente.getString("ciudad");
+                LocalDate fechaParseada = parsearFecha(fechaExistente, LocalDate.now(ZoneId.of("Europe/Madrid")));
+                String claveExistente = construirClaveEvento(nombreExistente, fechaParseada, municipioExistente);
+                if (claveExistente.isEmpty()) continue;
+                Object cartelExistente = existente.get("imagen");
+                boolean tieneCartel = cartelExistente instanceof String
+                        && (((String) cartelExistente).startsWith("https://") || ((String) cartelExistente).startsWith("http://"));
+                if (!documentoPorEvento.containsKey(claveExistente)
+                        || (tieneCartel && !cartelPorEvento.getOrDefault(claveExistente, false))) {
+                    documentoPorEvento.put(claveExistente, existente.getId());
+                    cartelPorEvento.put(claveExistente, tieneCartel);
+                }
+            }
+
             WriteBatch batch = db.batch();
             int pendientes = 0;
             int guardados = 0;
@@ -139,8 +161,21 @@ public class Main {
                 String nombre = (String) carrera.get("nombre");
                 if (urlInscripcion == null || urlInscripcion.isEmpty() || !esTituloValido(nombre)) continue;
 
-                // Mantiene el ID anterior para actualizar sin duplicar documentos.
-                String docId = "carrera_" + Math.abs((long) urlInscripcion.hashCode());
+                LocalDate fechaEvento = parsearFecha(String.valueOf(carrera.get("fecha")), LocalDate.now(ZoneId.of("Europe/Madrid")));
+                String claveEvento = construirClaveEvento(nombre, fechaEvento, String.valueOf(carrera.get("municipio")));
+                if (claveEvento.isEmpty()) continue;
+                String docId = documentoPorEvento.get(claveEvento);
+                if (docId == null) {
+                    String idDeterminista = Base64.getUrlEncoder().withoutPadding()
+                            .encodeToString(claveEvento.getBytes(StandardCharsets.UTF_8));
+                    docId = "evento_" + idDeterminista;
+                }
+                // No escribir null: SetOptions.merge() debe conservar un cartel anterior.
+                Object cartelNuevo = carrera.get("imagen");
+                if (!(cartelNuevo instanceof String)
+                        || (!((String) cartelNuevo).startsWith("https://") && !((String) cartelNuevo).startsWith("http://"))) {
+                    carrera.remove("imagen");
+                }
                 batch.set(db.collection("carreras").document(docId), carrera, SetOptions.merge());
                 pendientes++;
                 guardados++;
@@ -1022,6 +1057,16 @@ public class Main {
     }
 
 
+    // Identidad compartida para deduplicación y persistencia: nombre + fecha + municipio.
+    private static String construirClaveEvento(String nombre, LocalDate fecha, String municipio) {
+        if (nombre == null || fecha == null || municipio == null || municipio.trim().isEmpty()
+                || normalizarTexto(municipio).equals("region de murcia")) return "";
+        String nombreClave = claveNombreEvento(nombre);
+        String municipioClave = normalizarTexto(municipio).replaceAll("[^a-z0-9]", "");
+        if (nombreClave.length() < 5 || municipioClave.isEmpty()) return "";
+        return nombreClave + "|" + fecha + "|" + municipioClave;
+    }
+
     // Ignora el ordinal de edición y el año al comparar nombres de pruebas con
     // el mismo día y localidad (p. ej. "40 Subida..." frente a "XLVIII Subida...").
     private static String claveNombreEvento(String titulo) {
@@ -1119,8 +1164,10 @@ public class Main {
         c.put("fecha", fechaFormateada);
         c.put("orden", ordenTimestamp);
         c.put("modalidad", modalidad);
-        // Escribir también null para retirar carteles antiguos que se asociaron por error.
-        c.put("imagen", imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://")) ? imagen : null);
+        // Si esta fuente no aporta cartel, omitir el campo: nunca borrar una imagen válida existente.
+        if (imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
+            c.put("imagen", imagen);
+        }
         c.put("actualizado_el", new Date().toInstant().toString());
         nombresVistos.put(claveEvento, c);
         mapaUnico.put(href, c);
