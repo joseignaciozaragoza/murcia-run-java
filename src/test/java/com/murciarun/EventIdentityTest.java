@@ -77,6 +77,29 @@ class EventIdentityTest {
     }
 
     @Test
+    void variantesDeMunicipioUsanLaMismaIdentidadEnElRastreador() {
+        LocalDate fecha = LocalDate.of(2026, 11, 22);
+        String puerto = Main.construirClaveRegistro("Sendero Azul", fecha,
+                "Puerto de Mazarrón", "https://ejemplo.test/sendero-azul");
+        String mazarron = Main.construirClaveRegistro("Sendero Azul", fecha,
+                "Mazarrón", "https://otro.test/sendero-azul");
+        assertEquals(puerto, mazarron);
+    }
+
+    @Test
+    void eventosSinMunicipioNoSeFusionanPorCompartirNombreYFecha() {
+        LocalDate fecha = LocalDate.of(2026, 11, 22);
+        String a = Main.construirClaveRegistro("Carrera Popular", fecha,
+                "Región de Murcia", "https://fuente-a.test/carrera");
+        String b = Main.construirClaveRegistro("Carrera Popular", fecha,
+                "Región de Murcia", "https://fuente-b.test/carrera");
+        String aRepetido = Main.construirClaveRegistro("Carrera Popular", fecha,
+                "Región de Murcia", "https://fuente-a.test/carrera/");
+        assertNotEquals(a, b);
+        assertEquals(a, aRepetido);
+    }
+
+    @Test
     void eventoSinMunicipioSeConservaConIdentificadorDeFuenteEstable() {
         String url = "https://ejemplo.test/evento/123";
         assertEquals(Main.construirIdDocumentoEvento("", url),
