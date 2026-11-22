@@ -61,4 +61,13 @@ class EventIdentityTest {
         assertEquals("", Main.construirClaveEvento("Carrera Popular del Puerto",
                      LocalDate.of(2026, 11, 15), "Municipio desconocido"));
     }
+
+    @Test
+    void eventoSinMunicipioSeConservaConIdentificadorDeFuenteEstable() {
+        String url = "https://ejemplo.test/evento/123";
+        assertEquals(Main.construirIdDocumentoEvento("", url),
+                     Main.construirIdDocumentoEvento("", url));
+        assertNotEquals(Main.construirIdDocumentoEvento("", url),
+                        Main.construirIdDocumentoEvento("", "https://ejemplo.test/evento/456"));
+    }
 }
