@@ -6,6 +6,9 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync('public/index.html', 'utf8');
 
+assert.match(html, /name="viewport"[^>]*viewport-fit=cover/, 'La página debe permitir el cálculo de áreas seguras');
+assert.match(html, /\.app-header\s*\{[^}]*padding-top:\s*env\(safe-area-inset-top/, 'La cabecera debe respetar el área segura superior del teléfono');
+
 function extractFunction(name) {
   const start = html.indexOf('function ' + name + '(');
   if (start < 0) throw new Error('No se encuentra la función ' + name);
