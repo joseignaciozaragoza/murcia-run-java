@@ -1245,18 +1245,30 @@
         updatedAt: String(data.actualizado_el || '')
       };
     }
+    function eventNameKey(value) {
+      return normalizeSource(value)
+        .replace(/\\b20\\d{2}\\b/g, ' ')
+        .replace(/^(?:[ivxlcdm]{1,8}|\\d{1,3})\\s+(?=(?:carrera|cross|subida|media|maraton|trail|milla|san|ruta|vuelta|desafio|marcha)\\b)/, '')
+        .replace(/\\s+/g, ' ').trim();
+    }
     function deduplicateLoadedEvents(events) {
       const unique = new Map();
       for (const event of events) {
-        const key = [normalizeSource(event.name), event.date, normalizeSource(event.city)].join('|');
-        if (!unique.has(key)) unique.set(key, event);
-      }
-      const posterUrls = new Set();
-      for (const event of unique.values()) {
-        if (!event.poster) continue;
-        const posterKey = event.poster.split('?')[0].toLowerCase();
-        if (posterUrls.has(posterKey)) event.poster = '';
-        else posterUrls.add(posterKey);
+        const key = [eventNameKey(event.name), event.date, normalizeSource(event.city)].join('|');
+        const previous = unique.get(key);
+        if (!previous) {
+          unique.set(key, { ...event });
+          continue;
+        }
+        // Combinar fichas equivalentes: el cartel nunca depende del orden de Firestore.
+        if (!previous.poster && event.poster) previous.poster = event.poster;
+        if ((!previous.url || !safeHttpUrl(previous.url)) && safeHttpUrl(event.url)) previous.url = event.url;
+        if ((!previous.description || previous.description.length < event.description?.length)
+            && event.description) previous.description = event.description;
+        if (!previous.time && event.time) previous.time = event.time;
+        if ((!previous.sourceName || previous.sourceName.length < event.sourceName?.length)
+            && event.sourceName) previous.sourceName = event.sourceName;
+        previous.activities = [...new Set([...(previous.activities || []), ...(event.activities || [])])];
       }
       return [...unique.values()];
     }
