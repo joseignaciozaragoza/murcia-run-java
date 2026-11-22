@@ -189,22 +189,7 @@ public class Main {
 
             if (pendientes > 0) batch.commit().get();
 
-            // Limpia de Firestore fichas antiguas que nunca fueron competiciones (botones, legales o publicidad).
-            WriteBatch limpieza = db.batch();
-            int eliminados = 0;
-            for (QueryDocumentSnapshot existente : db.collection("carreras").get().get().getDocuments()) {
-                Object nombreAntiguo = existente.get("nombre");
-                Object fuenteAntigua = existente.get("fuente");
-                if (!(nombreAntiguo instanceof String)
-                        || !esTituloValido((String) nombreAntiguo)
-                        || !(fuenteAntigua instanceof String)
-                        || !esFuenteAutorizada((String) fuenteAntigua)) {
-                    limpieza.delete(existente.getReference());
-                    eliminados++;
-                    if (eliminados % 400 == 0) { limpieza.commit().get(); limpieza = db.batch(); }
-                }
-            }
-            if (eliminados % 400 != 0) limpieza.commit().get();
+            // No borrar documentos automáticamente. La depuración histórica requiere informe y autorización.
             // Marca la sincronización global solo después de completar escrituras y limpieza.
             Map<String, Object> estadoCalendario = new HashMap<>();
             estadoCalendario.put("ultima_actualizacion", new Date());
@@ -212,7 +197,7 @@ public class Main {
             estadoCalendario.put("estado", "ok");
             db.collection("estado").document("calendario").set(estadoCalendario, SetOptions.merge()).get();
             System.out.println("Proceso finalizado. Eventos sincronizados: " + guardados
-                    + ". Fichas basura eliminadas: " + eliminados + ".");
+                    + ". No se han eliminado documentos de Firestore.");
         } catch (Exception e) {
             System.err.println("Error general: " + e.getMessage());
             e.printStackTrace();
