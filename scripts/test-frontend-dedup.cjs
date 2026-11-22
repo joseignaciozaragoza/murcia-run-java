@@ -9,6 +9,12 @@ const html = fs.readFileSync('public/index.html', 'utf8');
 assert.match(html, /name="viewport"[^>]*viewport-fit=cover/, 'La página debe permitir el cálculo de áreas seguras');
 assert.match(html, /\.app-header\s*\{[^}]*padding-top:\s*env\(safe-area-inset-top/, 'La cabecera debe respetar el área segura superior del teléfono');
 
+const manifest = JSON.parse(fs.readFileSync('public/manifest.webmanifest', 'utf8'));
+assert.equal(manifest.display, 'standalone', 'La PWA debe abrirse en modo independiente');
+assert.match(html, /name="theme-color"\s+content="#[0-9a-fA-F]{6}"/, 'Debe declarar un color de sistema para la barra superior');
+assert.match(html, /\.bottom-nav\s*\{[^}]*env\(safe-area-inset-bottom/, 'La navegación inferior debe respetar el área segura inferior');
+assert.match(html, /\.app-shell\s*\{[^}]*padding-bottom:\s*calc\([^}]*safe-area-inset-bottom/, 'El contenido debe dejar espacio para la navegación del sistema');
+
 function extractFunction(name) {
   const start = html.indexOf('function ' + name + '(');
   if (start < 0) throw new Error('No se encuentra la función ' + name);
