@@ -7,7 +7,7 @@
   <meta name="description" content="MurciaRun reúne competiciones y pruebas de senderismo, running, trail, triatlón, duatlón, Hyrox y CrossFit en la Región de Murcia.">
   <title>MurciaRun · Calendario deportivo</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg?v=20261120-1">
-  <link rel="manifest" href="./manifest.webmanifest?v=20261117-3">
+  <link rel="manifest" href="./manifest.webmanifest?v=20261122-1">
   <style>
     /* ---------------------------------------------------------
        MurciaRun · estilos principales
@@ -53,12 +53,14 @@
       outline-offset: 3px;
     }
     a { color: inherit; }
-    .app-shell { min-height: 100vh; padding-bottom: 92px; }
+    .app-shell { min-height: 100vh; min-height: 100dvh; padding-bottom: 92px; }
 
     /* Cabecera */
     .app-header {
       /* En PWA instaladas, separa la cabecera de la barra de estado del sistema. */
       padding-top: env(safe-area-inset-top, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
       position: sticky;
       top: 0;
       z-index: 30;
@@ -112,7 +114,12 @@
     }
     .icon-button:hover { background: #f0f4ec; transform: translateY(-1px); }
 
-    main { width: min(var(--max-width), calc(100% - 48px)); margin: 0 auto; }
+    main {
+      width: min(var(--max-width), calc(100% - 48px));
+      margin: 0 auto;
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
     .back-navigation { display:none; margin: 20px 0 -17px; }
     .back-navigation.visible { display:block; }
     .back-button { display:inline-flex; align-items:center; gap:9px; min-height:40px; padding:0 14px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); font-size:12px; font-weight:800; box-shadow:0 3px 10px rgba(20,43,42,.035); transition:background .18s ease, transform .18s ease; }
@@ -333,7 +340,7 @@
       .bottom-nav {
         position: fixed; z-index: 40; left: 0; right: 0; bottom: 0;
         display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
-        padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+        padding: 8px calc(8px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
         border-top: 1px solid rgba(225,233,226,.95); background: rgba(255,255,255,.95);
         backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
       }
@@ -617,7 +624,7 @@
       .form-actions { align-items: stretch; flex-direction: column-reverse; }
       .form-actions .button-primary { width: 100%; }
       .footer { width: calc(100% - 30px); flex-direction: column; gap: 5px; margin-top: 22px; }
-      .bottom-nav { grid-template-columns: repeat(5,1fr); padding: 7px 7px calc(7px + env(safe-area-inset-bottom)); }
+      .bottom-nav { grid-template-columns: repeat(5,1fr); padding: 7px calc(7px + env(safe-area-inset-right, 0px)) calc(7px + env(safe-area-inset-bottom, 0px)) calc(7px + env(safe-area-inset-left, 0px)); }
       .bottom-nav button { min-height: 49px; }
       .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
       .dialog-content { padding: 18px; }
