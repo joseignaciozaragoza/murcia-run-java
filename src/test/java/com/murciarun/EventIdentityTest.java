@@ -39,6 +39,20 @@ class EventIdentityTest {
     }
 
     @Test
+    void ordinalDeCaminataSeIgnoraAlCompararLaMismaPrueba() {
+        assertEquals(Main.claveNombreEvento("X Caminata Solidaria Contra el Cáncer Cieza 2026"),
+                     Main.claveNombreEvento("Caminata Solidaria Contra el Cáncer Cieza"));
+    }
+
+    @Test
+    void logotipoGenericoDelPortalNoSeAceptaComoCartel() {
+        assertFalse(Main.esImagenCartelValida(
+                "https://www.alcanzatumeta.es/images/marcas/asuspuestos.png", ""));
+        assertTrue(Main.esImagenCartelValida(
+                "https://www.alcanzatumeta.es/carteles/carrera-cieza.jpg", "cartel carrera"));
+    }
+
+    @Test
     void nombresConTildesSeNormalizan() {
         assertEquals(Main.claveNombreEvento("Carrera de Águilas 2026"),
                      Main.claveNombreEvento("Carrera de Aguilas"));
