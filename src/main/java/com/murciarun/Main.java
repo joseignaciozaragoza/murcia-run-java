@@ -911,6 +911,34 @@ public class Main {
         return null;
     }
 
+    // Canonicaliza únicamente las fichas públicas de Alcanza Tu Meta.
+    // Las rutas internas (/panelmanager/...) y subpáginas (/inscripcion-previa)
+    // no representan eventos independientes y se descartan.
+    static String normalizarUrlAlcanzaTuMeta(String href) {
+        if (href == null || href.trim().isEmpty()) return null;
+        try {
+            java.net.URI uri = java.net.URI.create(href.trim());
+            String host = uri.getHost();
+            if (host == null || (!host.equalsIgnoreCase("www.alcanzatumeta.es")
+                    && !host.equalsIgnoreCase("alcanzatumeta.es"))) return null;
+            String ruta = uri.getRawPath() == null ? "" : uri.getRawPath();
+            while (ruta.length() > 1 && ruta.endsWith("/")) {
+                ruta = ruta.substring(0, ruta.length() - 1);
+            }
+            if (ruta.isEmpty() || ruta.equals("/")) return null;
+            // Solo se acepta el slug público de primer nivel.
+            if (ruta.substring(1).contains("/")) return null;
+            String slug = ruta.substring(1);
+            if (slug.equalsIgnoreCase("calendario") || slug.equalsIgnoreCase("resultados")
+                    || slug.equalsIgnoreCase("panelmanager")
+                    || slug.toLowerCase(Locale.ROOT).contains("inscripcion-previa")) return null;
+            // Se eliminan host alternativo, query de seguimiento y barra final.
+            return "https://www.alcanzatumeta.es/" + slug;
+        } catch (Exception urlInvalida) {
+            return null;
+        }
+    }
+
     private static void rastrearPortal(LinkedHashMap mapaUnico,
                                        HashMap nombresVistos,
                                        String urlPortal,
@@ -934,17 +962,11 @@ public class Main {
                 String href = a.attr("abs:href").trim();
                 if (!href.startsWith("http") || href.equals(urlPortal) || href.contains("#")) continue;
 
-                String hrefLower = href.toLowerCase();
                 if (fuente.equals("Alcanza Tu Meta")) {
-                    try {
-                        java.net.URI uriEvento = java.net.URI.create(href);
-                        String ruta = uriEvento.getPath() == null ? "" : uriEvento.getPath();
-                        if (!uriEvento.getHost().equalsIgnoreCase("www.alcanzatumeta.es")
-                                && !uriEvento.getHost().equalsIgnoreCase("alcanzatumeta.es")) continue;
-                        if (ruta.isEmpty() || ruta.equals("/") || ruta.substring(1).contains("/")) continue;
-                        if (ruta.equalsIgnoreCase("/calendario") || ruta.equalsIgnoreCase("/resultados")) continue;
-                    } catch (Exception urlInvalida) { continue; }
+                    href = normalizarUrlAlcanzaTuMeta(href);
+                    if (href == null) continue;
                 }
+                String hrefLower = href.toLowerCase(Locale.ROOT);
                 // Excluir enlaces secundarios de inscritos, espera, resultados o redes
                 if (hrefLower.contains("facebook.com") || hrefLower.contains("instagram.com") ||
                     hrefLower.contains("twitter.com") || hrefLower.contains("whatsapp.com") ||
