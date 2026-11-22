@@ -1,0 +1,94 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const html = fs.readFileSync('public/index.html', 'utf8');
+
+function extractFunction(name) {
+  const start = html.indexOf('function ' + name + '(');
+  if (start < 0) throw new Error('No se encuentra la función ' + name);
+  const open = html.indexOf('{', start);
+  let depth = 0;
+  for (let i = open; i < html.length; i++) {
+    if (html[i] === '{') depth++;
+    else if (html[i] === '}') {
+      depth--;
+      if (depth === 0) return html.slice(start, i + 1);
+    }
+  }
+  throw new Error('Función sin cierre: ' + name);
+}
+
+const names = ['safeHttpUrl', 'normalizeSource', 'eventNameKey', 'eventCityKey', 'deduplicateLoadedEvents'];
+const source = names.map(extractFunction).join('\n') +
+  '\nmodule.exports = { deduplicateLoadedEvents };';
+const sandbox = { module: { exports: {} }, URL };
+vm.runInNewContext(source, sandbox, { filename: 'murciarun-dedup-functions.cjs' });
+const { deduplicateLoadedEvents } = sandbox.module.exports;
+
+function event(overrides = {}) {
+  return {
+    id: 'evt-1',
+    name: 'Carrera Popular de Águilas',
+    date: '2026-12-06',
+    city: 'Águilas',
+    url: 'https://example.test/evento',
+    poster: '',
+    description: 'Carrera popular',
+    time: '',
+    sourceName: 'Fuente A',
+    activities: [],
+    ...overrides
+  };
+}
+
+{
+  const result = deduplicateLoadedEvents([
+    event({ id: 'sin-cartel', poster: '' }),
+    event({ id: 'con-cartel', poster: 'https://example.test/cartel.jpg', description: 'Descripción completa', time: '10:00', sourceName: 'Fuente oficial', activities: ['senderismo'] })
+  ]);
+  assert.equal(result.length, 1, 'Las fichas equivalentes deben unirse');
+  assert.equal(result[0].poster, 'https://example.test/cartel.jpg', 'Debe conservar el cartel disponible');
+  assert.equal(result[0].description, 'Descripción completa', 'Debe conservar la descripción más completa');
+  assert.equal(result[0].time, '10:00', 'Debe conservar la hora');
+  assert.equal(result[0].sourceName, 'Fuente oficial', 'Debe conservar el origen más descriptivo');
+  assert.deepEqual(Array.from(result[0].activities), ['senderismo'], 'Debe combinar actividades');
+}
+
+{
+  const result = deduplicateLoadedEvents([
+    event({ id: 'primera', poster: 'https://example.test/cartel.jpg' }),
+    event({ id: 'segunda', poster: '' })
+  ]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].poster, 'https://example.test/cartel.jpg', 'El cartel debe conservarse aunque la ficha que lo contiene aparezca primero');
+}
+
+{
+  const result = deduplicateLoadedEvents([
+    event({ id: 'fecha-a' }),
+    event({ id: 'fecha-b', date: '2026-12-07' }),
+    event({ id: 'municipio-c', city: 'Lorca' })
+  ]);
+  assert.equal(result.length, 3, 'No se deben unir eventos de fechas o municipios diferentes');
+}
+
+{
+  const result = deduplicateLoadedEvents([
+    event({ id: 'ordinal-a', name: 'XLVIII Carrera de Águilas 2026' }),
+    event({ id: 'ordinal-b', name: 'Carrera de Águilas' })
+  ]);
+  assert.equal(result.length, 1, 'Las variantes equivalentes del nombre deben agruparse');
+}
+
+{
+  const result = deduplicateLoadedEvents([
+    event({ id: 'sin-sede-a', city: '' }),
+    event({ id: 'sin-sede-b', city: '' })
+  ]);
+  assert.equal(result.length, 2, 'Dos eventos sin sede confirmada no deben fusionarse');
+}
+
+console.log('Pruebas frontend: 5 bloques correctos (carteles, metadatos, fecha/municipio, nombres y sede pendiente).');
