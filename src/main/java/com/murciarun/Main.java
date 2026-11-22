@@ -1087,6 +1087,26 @@ public class Main {
     }
 
 
+    // Identidad usada durante el rastreo. Con sede confirmada comparte la clave
+    // nombre+fecha+municipio de Firestore; sin sede, solo deduplica la misma URL.
+    static String construirClaveRegistro(String nombre, LocalDate fecha, String municipio, String href) {
+        String claveEvento = construirClaveEvento(nombre, fecha, municipio);
+        if (!claveEvento.isEmpty()) return "evento|" + claveEvento;
+        if (href == null || href.trim().isEmpty()) return "";
+        try {
+            java.net.URI uri = java.net.URI.create(href.trim()).normalize();
+            String host = uri.getHost();
+            if (host == null) return "";
+            String ruta = uri.getRawPath() == null ? "" : uri.getRawPath();
+            while (ruta.length() > 1 && ruta.endsWith("/")) {
+                ruta = ruta.substring(0, ruta.length() - 1);
+            }
+            return "url|" + host.toLowerCase(Locale.ROOT) + ruta;
+        } catch (Exception urlInvalida) {
+            return "";
+        }
+    }
+
     // Identificador determinista. Sin municipio fiable, la URL evita falsos duplicados
     // entre eventos distintos que comparten nombre y fecha pero tienen sede pendiente.
     static String construirIdDocumentoEvento(String claveEvento, String urlInscripcion) {
@@ -1152,12 +1172,24 @@ public class Main {
 
         // Deduplicar por nombre + fecha + municipio. El nombre por sí solo no identifica
         // una prueba: puede repetirse en distintas ediciones, localidades o disciplinas.
-        String claveNombre = claveNombreEvento(titulo);
-        String claveFecha = fechaDetectada != null ? fechaDetectada.toString() : "sin-fecha";
-        String claveMunicipio = normalizarTexto(municipio).replaceAll("[^a-z0-9]", "");
-        String claveEvento = claveNombre + "|" + claveFecha + "|" + claveMunicipio;
+        // Reutilizar exactamente la misma identidad canónica que la persistencia.
+        // Si falta una sede fiable, usar la URL como respaldo: dos pruebas sin municipio
+        // no deben fusionarse solo porque compartan nombre y fecha.
+        String claveEvento = construirClaveRegistro(titulo, fechaDetectada, municipio, href);
+        if (claveEvento.isEmpty()) return;
         HashMap eventoPrevio = (HashMap) nombresVistos.get(claveEvento);
         if (eventoPrevio != null) {
+            // Registrar discrepancias para revisión; no cambiar modalidad silenciosamente.
+            String modalidadAnterior = String.valueOf(eventoPrevio.getOrDefault("modalidad", ""));
+            if (modalidad != null && !modalidad.trim().isEmpty()
+                    && !modalidadAnterior.trim().isEmpty()
+                    && !normalizarTexto(modalidad).equals(normalizarTexto(modalidadAnterior))) {
+                System.out.println("CONFLICTO_MODALIDAD_EVENTO -> " + titulo
+                        + " | fecha=" + fechaDetectada
+                        + " | municipio=" + municipio
+                        + " | modalidades=" + modalidadAnterior + " / " + modalidad
+                        + " | fuente=" + fuente + " | url=" + href);
+            }
             // Coincidencia exacta de nombre, fecha y sede: completar solo los datos que falten.
             if ((eventoPrevio.get("municipio") == null || "Región de Murcia".equals(eventoPrevio.get("municipio")))
                     && municipio != null && !"Región de Murcia".equals(municipio)) {
