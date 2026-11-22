@@ -57,6 +57,8 @@
 
     /* Cabecera */
     .app-header {
+      /* En PWA instaladas, separa la cabecera de la barra de estado del sistema. */
+      padding-top: env(safe-area-inset-top, 0px);
       position: sticky;
       top: 0;
       z-index: 30;
