@@ -5,9 +5,31 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const html = fs.readFileSync('public/index.html', 'utf8');
+const styles = (html.match(/<style>([\s\S]*?)<\/style>/i) || [])[1] || '';
+
+function rulesFor(selector) {
+  const escaped = selector.replace(/\./g, '\\.');
+  return [...styles.matchAll(new RegExp(escaped + '\\s*\\{([^}]*)\\}', 'g'))].map(match => match[1]);
+}
 
 assert.match(html, /name="viewport"[^>]*viewport-fit=cover/, 'La página debe permitir el cálculo de áreas seguras');
 assert.match(html, /\.app-header\s*\{[^}]*padding-top:\s*env\(safe-area-inset-top/, 'La cabecera debe respetar el área segura superior del teléfono');
+
+const headerRules = rulesFor('.app-header');
+assert(headerRules.some(rule => /padding-top:\s*env\(safe-area-inset-top/.test(rule)
+  && /padding-left:\s*env\(safe-area-inset-left/.test(rule)
+  && /padding-right:\s*env\(safe-area-inset-right/.test(rule)),
+'La cabecera debe respetar las zonas seguras superior y laterales');
+const mainRules = rulesFor('main');
+assert(mainRules.some(rule => /padding-left:\s*env\(safe-area-inset-left/.test(rule)
+  && /padding-right:\s*env\(safe-area-inset-right/.test(rule)),
+'El contenido principal debe respetar las zonas seguras laterales');
+const bottomNavRules = rulesFor('.bottom-nav');
+assert(bottomNavRules.some(rule => /safe-area-inset-bottom/.test(rule)
+  && /safe-area-inset-left/.test(rule) && /safe-area-inset-right/.test(rule)),
+'La navegación inferior debe respetar las zonas seguras inferior y laterales');
+assert(rulesFor('.app-shell').some(rule => /min-height:\s*100dvh/.test(rule)),
+'La aplicación debe usar la altura dinámica de pantalla en móviles modernos');
 
 const manifest = JSON.parse(fs.readFileSync('public/manifest.webmanifest', 'utf8'));
 assert.equal(manifest.display, 'standalone', 'La PWA debe abrirse en modo independiente');
