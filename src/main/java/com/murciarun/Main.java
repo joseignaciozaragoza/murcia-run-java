@@ -139,6 +139,9 @@ public class Main {
                 String municipioExistente = existente.getString("municipio");
                 if (municipioExistente == null || municipioExistente.trim().isEmpty()) municipioExistente = existente.getString("ciudad");
                 LocalDate fechaParseada = parsearFecha(fechaExistente, LocalDate.now(ZoneId.of("Europe/Madrid")));
+                // Una ficha sin fecha interpretable no puede usarse como identidad:
+                // nunca se debe asignar la fecha de hoy por defecto al deduplicar.
+                if (fechaParseada == null) continue;
                 String claveExistente = construirClaveEvento(nombreExistente, fechaParseada, municipioExistente);
                 if (claveExistente.isEmpty()) continue;
                 Object cartelExistente = existente.get("imagen");
@@ -162,6 +165,14 @@ public class Main {
                 if (urlInscripcion == null || urlInscripcion.isEmpty() || !esTituloValido(nombre)) continue;
 
                 LocalDate fechaEvento = parsearFecha(String.valueOf(carrera.get("fecha")), LocalDate.now(ZoneId.of("Europe/Madrid")));
+                // Si la fuente no aporta una fecha válida, conservar el evento sin
+                // asociarlo a otra prueba ni inventar que se celebra hoy.
+                if (fechaEvento == null) {
+                    System.out.println("EVENTO_OMITIDO_FECHA_NO_VALIDA -> " + nombre
+                            + " | fecha=" + carrera.get("fecha")
+                            + " | fuente=" + carrera.get("fuente"));
+                    continue;
+                }
                 String claveEvento = construirClaveEvento(nombre, fechaEvento, String.valueOf(carrera.get("municipio")));
                 if (claveEvento.isEmpty()) continue;
                 String docId = documentoPorEvento.get(claveEvento);
