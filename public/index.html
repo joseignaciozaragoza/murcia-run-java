@@ -1263,8 +1263,13 @@
     }
     function deduplicateLoadedEvents(events) {
       const unique = new Map();
-      for (const event of events) {
-        const key = [eventNameKey(event.name), event.date, eventCityKey(event.city)].join('|');
+      for (const [index, event] of events.entries()) {
+        const cityKey = eventCityKey(event.city);
+        const cityIsKnown = cityKey && cityKey !== 'region de murcia' && cityKey !== 'lugar por confirmar';
+        // Sin municipio confirmado no se deben fusionar dos pruebas distintas por coincidencia de nombre/fecha.
+        const key = cityIsKnown
+          ? [eventNameKey(event.name), event.date, cityKey].join('|')
+          : ['sede-pendiente', event.id || event.url || index].join('|');
         const previous = unique.get(key);
         if (!previous) {
           unique.set(key, { ...event });
