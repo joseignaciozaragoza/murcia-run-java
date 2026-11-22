@@ -1062,7 +1062,9 @@ public class Main {
         if (nombre == null || fecha == null || municipio == null || municipio.trim().isEmpty()
                 || normalizarTexto(municipio).equals("region de murcia")) return "";
         String nombreClave = claveNombreEvento(nombre);
-        String municipioClave = normalizarTexto(municipio).replaceAll("[^a-z0-9]", "");
+        String municipioCanonico = detectarMunicipio(municipio);
+        if (municipioCanonico == null || municipioCanonico.equals("Región de Murcia")) return "";
+        String municipioClave = normalizarTexto(municipioCanonico).replaceAll("[^a-z0-9]", "");
         if (nombreClave.length() < 5 || municipioClave.isEmpty()) return "";
         return nombreClave + "|" + fecha + "|" + municipioClave;
     }
