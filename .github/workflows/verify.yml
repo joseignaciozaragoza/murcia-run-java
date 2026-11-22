@@ -49,3 +49,5 @@ jobs:
           console.log('Módulo JavaScript extraído para comprobación:', target);
           NODE
           node --check "$(node -p "require('path').join(require('os').tmpdir(),'murciarun-check.mjs')")"
+      - name: Probar deduplicación del calendario web
+        run: node scripts/test-frontend-dedup.cjs
