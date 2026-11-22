@@ -11,6 +11,8 @@ assert.match(html, /\.app-header\s*\{[^}]*padding-top:\s*env\(safe-area-inset-to
 
 const manifest = JSON.parse(fs.readFileSync('public/manifest.webmanifest', 'utf8'));
 assert.equal(manifest.display, 'standalone', 'La PWA debe abrirse en modo independiente');
+assert.equal(manifest.theme_color, '#102d2b', 'El manifiesto debe definir el color de la barra del sistema');
+assert.match(html, /name="theme-color"\\s+content="#102d2b"/, 'El documento y el manifiesto deben compartir el color de sistema');
 assert.match(html, /name="theme-color"\s+content="#[0-9a-fA-F]{6}"/, 'Debe declarar un color de sistema para la barra superior');
 assert.match(html, /\.bottom-nav\s*\{[^}]*env\(safe-area-inset-bottom/, 'La navegación inferior debe respetar el área segura inferior');
 assert.match(html, /\.app-shell\s*\{[^}]*padding-bottom:\s*calc\([^}]*safe-area-inset-bottom/, 'El contenido debe dejar espacio para la navegación del sistema');
