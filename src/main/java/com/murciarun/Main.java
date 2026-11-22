@@ -473,10 +473,12 @@ public class Main {
         }
     }
 
-    private static boolean esImagenCartelValida(String image, String contexto) {
+    static boolean esImagenCartelValida(String image, String contexto) {
         if (image == null || (!image.startsWith("https://") && !image.startsWith("http://"))) return false;
+        String ruta = image.toLowerCase(Locale.ROOT).split("[?#]", 2)[0];
+        // No considerar como cartel los logotipos de marca compartidos por el portal.
+        if (ruta.contains("/images/marcas/") || ruta.endsWith("/asuspuestos.png")) return false;
         String normalizado = normalizarTexto(image + " " + (contexto == null ? "" : contexto));
-        String ruta = image.toLowerCase(Locale.ROOT).split("\\?")[0];
         if (ruta.endsWith(".svg") || ruta.endsWith(".ico")) return false;
         if (normalizado.contains("logo") || normalizado.contains("avatar")
                 || normalizado.contains("favicon") || normalizado.contains("placeholder")
@@ -1123,7 +1125,7 @@ public class Main {
     // el mismo día y localidad (p. ej. "40 Subida..." frente a "XLVIII Subida...").
     static String claveNombreEvento(String titulo) {
         String nombre = normalizarTexto(titulo).replaceAll("\\b20\\d{2}\\b", " ").trim();
-        nombre = nombre.replaceFirst("^(?:[ivxlcdm]{1,8}|\\d{1,3})\\s+(?=(?:carrera|cross|subida|media|maraton|trail|milla|san|ruta|vuelta|desafio|desafio|marcha)\\b)", "");
+        nombre = nombre.replaceFirst("^(?:[ivxlcdm]{1,8}|\\d{1,3})\\s+(?=(?:carrera|cross|subida|media|maraton|trail|milla|san|ruta|vuelta|desafio|marcha|caminata|duatlon|triatlon|acuatlon|ciclismo|mtb|btt|hyrox|crossfit|10k|5k|21k|atletismo|natacion)\\b)", "");
         return nombre.replaceAll("[^a-z0-9]", "");
     }
 
