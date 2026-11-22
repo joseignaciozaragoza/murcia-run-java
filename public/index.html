@@ -1251,10 +1251,20 @@
         .replace(/^(?:[ivxlcdm]{1,8}|\d{1,3})\s+(?=(?:carrera|cross|subida|media|maraton|trail|milla|san|ruta|vuelta|desafio|marcha)\b)/, '')
         .replace(/\s+/g, ' ').trim();
     }
+    function eventCityKey(value) {
+      const city = normalizeSource(value);
+      const aliases = {
+        'puerto de mazarron': 'mazarron', 'puerto mazarron': 'mazarron', 'el alamillo': 'mazarron',
+        'calabardina': 'aguilas', 'los arejos': 'aguilas', 'cuesta de gos': 'aguilas', 'cope': 'aguilas',
+        'cabo de palos': 'cartagena', 'la manga': 'cartagena', 'el algar': 'cartagena', 'pozo estrecho': 'cartagena',
+        'santiago de la ribera': 'san javier'
+      };
+      return aliases[city] || city;
+    }
     function deduplicateLoadedEvents(events) {
       const unique = new Map();
       for (const event of events) {
-        const key = [eventNameKey(event.name), event.date, normalizeSource(event.city)].join('|');
+        const key = [eventNameKey(event.name), event.date, eventCityKey(event.city)].join('|');
         const previous = unique.get(key);
         if (!previous) {
           unique.set(key, { ...event });
