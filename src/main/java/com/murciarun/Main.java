@@ -174,13 +174,12 @@ public class Main {
                     continue;
                 }
                 String claveEvento = construirClaveEvento(nombre, fechaEvento, String.valueOf(carrera.get("municipio")));
-                if (claveEvento.isEmpty()) continue;
-                String docId = documentoPorEvento.get(claveEvento);
-                if (docId == null) {
-                    String idDeterminista = Base64.getUrlEncoder().withoutPadding()
-                            .encodeToString(claveEvento.getBytes(StandardCharsets.UTF_8));
-                    docId = "evento_" + idDeterminista;
-                }
+                // Si no se conoce el municipio, no agrupar con otras pruebas de sede desconocida:
+                // conservar el evento usando su URL estable como identidad de respaldo.
+                String docId = claveEvento.isEmpty()
+                        ? construirIdDocumentoEvento("", urlInscripcion)
+                        : documentoPorEvento.get(claveEvento);
+                if (docId == null) docId = construirIdDocumentoEvento(claveEvento, urlInscripcion);
                 // No escribir null: SetOptions.merge() debe conservar un cartel anterior.
                 Object cartelNuevo = carrera.get("imagen");
                 if (!(cartelNuevo instanceof String)
@@ -1063,6 +1062,19 @@ public class Main {
         String municipioClave = normalizarTexto(municipioCanonico).replaceAll("[^a-z0-9]", "");
         if (nombreClave.length() < 5 || municipioClave.isEmpty()) return "";
         return nombreClave + "|" + fecha + "|" + municipioClave;
+    }
+
+
+    // Identificador determinista. Sin municipio fiable, la URL evita falsos duplicados
+    // entre eventos distintos que comparten nombre y fecha pero tienen sede pendiente.
+    static String construirIdDocumentoEvento(String claveEvento, String urlInscripcion) {
+        if (claveEvento == null || claveEvento.isEmpty()) {
+            if (urlInscripcion == null || urlInscripcion.trim().isEmpty()) return "";
+            return "fuente_" + Integer.toUnsignedString(urlInscripcion.hashCode());
+        }
+        String idDeterminista = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(claveEvento.getBytes(StandardCharsets.UTF_8));
+        return "evento_" + idDeterminista;
     }
 
     // Ignora el ordinal de edición y el año al comparar nombres de pruebas con
