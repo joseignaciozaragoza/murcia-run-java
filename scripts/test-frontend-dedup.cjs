@@ -54,12 +54,12 @@ function extractFunction(name) {
   throw new Error('Función sin cierre: ' + name);
 }
 
-const names = ['safeHttpUrl', 'normalizeSource', 'eventNameKey', 'eventCityKey', 'deduplicateLoadedEvents'];
+const names = ['safeHttpUrl', 'safePosterUrl', 'normalizeSource', 'eventNameKey', 'eventCityKey', 'deduplicateLoadedEvents'];
 const source = names.map(extractFunction).join('\n') +
-  '\nmodule.exports = { deduplicateLoadedEvents };';
+  '\nmodule.exports = { deduplicateLoadedEvents, eventNameKey, safePosterUrl };';
 const sandbox = { module: { exports: {} }, URL };
 vm.runInNewContext(source, sandbox, { filename: 'murciarun-dedup-functions.cjs' });
-const { deduplicateLoadedEvents } = sandbox.module.exports;
+const { deduplicateLoadedEvents, eventNameKey, safePosterUrl } = sandbox.module.exports;
 
 function event(overrides = {}) {
   return {
@@ -122,6 +122,20 @@ function event(overrides = {}) {
     event({ id: 'sin-sede-b', city: '' })
   ]);
   assert.equal(result.length, 2, 'Dos eventos sin sede confirmada no deben fusionarse');
+}
+
+{
+  assert.equal(eventNameKey('X Caminata Solidaria Contra el Cáncer Cieza 2026'),
+    eventNameKey('Caminata Solidaria Contra el Cáncer Cieza'),
+    'El ordinal de edición de una caminata no debe crear un segundo evento');
+}
+
+{
+  assert.equal(safePosterUrl('https://www.alcanzatumeta.es/images/marcas/asuspuestos.png'), '',
+    'Un logotipo corporativo no debe mostrarse como cartel');
+  assert.equal(safePosterUrl('https://www.alcanzatumeta.es/carteles/cieza-2026.jpg'),
+    'https://www.alcanzatumeta.es/carteles/cieza-2026.jpg',
+    'Un cartel real debe conservarse');
 }
 
 console.log('Pruebas frontend: 5 bloques correctos (carteles, metadatos, fecha/municipio, nombres y sede pendiente).');
