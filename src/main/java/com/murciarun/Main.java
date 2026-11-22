@@ -1054,7 +1054,7 @@ public class Main {
 
 
     // Identidad compartida para deduplicación y persistencia: nombre + fecha + municipio.
-    private static String construirClaveEvento(String nombre, LocalDate fecha, String municipio) {
+    static String construirClaveEvento(String nombre, LocalDate fecha, String municipio) {
         if (nombre == null || fecha == null || municipio == null || municipio.trim().isEmpty()
                 || normalizarTexto(municipio).equals("region de murcia")) return "";
         String nombreClave = claveNombreEvento(nombre);
@@ -1067,7 +1067,7 @@ public class Main {
 
     // Ignora el ordinal de edición y el año al comparar nombres de pruebas con
     // el mismo día y localidad (p. ej. "40 Subida..." frente a "XLVIII Subida...").
-    private static String claveNombreEvento(String titulo) {
+    static String claveNombreEvento(String titulo) {
         String nombre = normalizarTexto(titulo).replaceAll("\\b20\\d{2}\\b", " ").trim();
         nombre = nombre.replaceFirst("^(?:[ivxlcdm]{1,8}|\\d{1,3})\\s+(?=(?:carrera|cross|subida|media|maraton|trail|milla|san|ruta|vuelta|desafio|desafio|marcha)\\b)", "");
         return nombre.replaceAll("[^a-z0-9]", "");
@@ -1203,7 +1203,7 @@ public class Main {
         return defecto;
     }
 
-    private static LocalDate parsearFecha(String texto, LocalDate hoy) {
+    static LocalDate parsearFecha(String texto, LocalDate hoy) {
         if (texto == null) return null;
 
         // Formatos de las fichas FAMU: 15NOV'26, 5/6SEP'26, etc.
@@ -1352,7 +1352,7 @@ public class Main {
         return !genericos.contains(lower);
     }
 
-    private static String normalizarTexto(String texto) {
+    static String normalizarTexto(String texto) {
         if (texto == null) return "";
         String normalizado = java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD);
         return normalizado.replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT)
@@ -1431,7 +1431,7 @@ public class Main {
         return "Región de Murcia";
     }
 
-    private static String detectarMunicipio(String texto) {
+    static String detectarMunicipio(String texto) {
         if (texto == null) return "Región de Murcia";
         String normalizado = " " + normalizarTexto(texto) + " ";
 
