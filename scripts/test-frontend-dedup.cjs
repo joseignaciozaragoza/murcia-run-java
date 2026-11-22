@@ -1,0 +1,141 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const html = fs.readFileSync('public/index.html', 'utf8');
+const styles = (html.match(/<style>([\s\S]*?)<\/style>/i) || [])[1] || '';
+
+function rulesFor(selector) {
+  const escaped = selector.replace(/\./g, '\\.');
+  return [...styles.matchAll(new RegExp(escaped + '\\s*\\{([^}]*)\\}', 'g'))].map(match => match[1]);
+}
+
+assert.match(html, /name="viewport"[^>]*viewport-fit=cover/, 'La página debe permitir el cálculo de áreas seguras');
+assert.match(html, /\.app-header\s*\{[^}]*padding-top:\s*env\(safe-area-inset-top/, 'La cabecera debe respetar el área segura superior del teléfono');
+
+const headerRules = rulesFor('.app-header');
+assert(headerRules.some(rule => /padding-top:\s*env\(safe-area-inset-top/.test(rule)
+  && /padding-left:\s*env\(safe-area-inset-left/.test(rule)
+  && /padding-right:\s*env\(safe-area-inset-right/.test(rule)),
+'La cabecera debe respetar las zonas seguras superior y laterales');
+const mainRules = rulesFor('main');
+assert(mainRules.some(rule => /padding-left:\s*env\(safe-area-inset-left/.test(rule)
+  && /padding-right:\s*env\(safe-area-inset-right/.test(rule)),
+'El contenido principal debe respetar las zonas seguras laterales');
+const bottomNavRules = rulesFor('.bottom-nav');
+assert(bottomNavRules.some(rule => /safe-area-inset-bottom/.test(rule)
+  && /safe-area-inset-left/.test(rule) && /safe-area-inset-right/.test(rule)),
+'La navegación inferior debe respetar las zonas seguras inferior y laterales');
+assert(rulesFor('.app-shell').some(rule => /min-height:\s*100dvh/.test(rule)),
+'La aplicación debe usar la altura dinámica de pantalla en móviles modernos');
+
+const manifest = JSON.parse(fs.readFileSync('public/manifest.webmanifest', 'utf8'));
+assert.equal(manifest.display, 'standalone', 'La PWA debe abrirse en modo independiente');
+assert.equal(manifest.theme_color, '#102d2b', 'El manifiesto debe definir el color de la barra del sistema');
+assert.match(html, /name="theme-color"\s+content="#102d2b"/, 'El documento y el manifiesto deben compartir el color de sistema');
+assert.match(html, /name="theme-color"\s+content="#[0-9a-fA-F]{6}"/, 'Debe declarar un color de sistema para la barra superior');
+assert.match(html, /\.bottom-nav\s*\{[^}]*env\(safe-area-inset-bottom/, 'La navegación inferior debe respetar el área segura inferior');
+assert.match(html, /\.app-shell\s*\{[^}]*padding-bottom:\s*calc\([^}]*safe-area-inset-bottom/, 'El contenido debe dejar espacio para la navegación del sistema');
+
+function extractFunction(name) {
+  const start = html.indexOf('function ' + name + '(');
+  if (start < 0) throw new Error('No se encuentra la función ' + name);
+  const open = html.indexOf('{', start);
+  let depth = 0;
+  for (let i = open; i < html.length; i++) {
+    if (html[i] === '{') depth++;
+    else if (html[i] === '}') {
+      depth--;
+      if (depth === 0) return html.slice(start, i + 1);
+    }
+  }
+  throw new Error('Función sin cierre: ' + name);
+}
+
+const names = ['safeHttpUrl', 'safePosterUrl', 'normalizeSource', 'eventNameKey', 'eventCityKey', 'deduplicateLoadedEvents'];
+const source = names.map(extractFunction).join('\n') +
+  '\nmodule.exports = { deduplicateLoadedEvents, eventNameKey, safePosterUrl };';
+const sandbox = { module: { exports: {} }, URL };
+vm.runInNewContext(source, sandbox, { filename: 'murciarun-dedup-functions.cjs' });
+const { deduplicateLoadedEvents, eventNameKey, safePosterUrl } = sandbox.module.exports;
+
+function event(overrides = {}) {
+  return {
+    id: 'evt-1',
+    name: 'Carrera Popular de Águilas',
+    date: '2026-12-06',
+    city: 'Águilas',
+    url: 'https://example.test/evento',
+    poster: '',
+    description: 'Carrera popular',
+    time: '',
+    sourceName: 'Fuente A',
+    activities: [],
+    ...overrides
+  };
+}
+
+{
+  const result = deduplicateLoadedEvents([
+    event({ id: 'sin-cartel', poster: '' }),
+    event({ id: 'con-cartel', poster: 'https://example.test/cartel.jpg', description: 'Descripción completa', time: '10:00', sourceName: 'Fuente oficial', activities: ['senderismo'] })
+  ]);
+  assert.equal(result.length, 1, 'Las fichas equivalentes deben unirse');
+  assert.equal(result[0].poster, 'https://example.test/cartel.jpg', 'Debe conservar el cartel disponible');
+  assert.equal(result[0].description, 'Descripción completa', 'Debe conservar la descripción más completa');
+  assert.equal(result[0].time, '10:00', 'Debe conservar la hora');
+  assert.equal(result[0].sourceName, 'Fuente oficial', 'Debe conservar el origen más descriptivo');
+  assert.deepEqual(Array.from(result[0].activities), ['senderismo'], 'Debe combinar actividades');
+}
+
+{
+  const result = deduplicateLoadedEvents([
+    event({ id: 'primera', poster: 'https://example.test/cartel.jpg' }),
+    event({ id: 'segunda', poster: '' })
+  ]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].poster, 'https://example.test/cartel.jpg', 'El cartel debe conservarse aunque la ficha que lo contiene aparezca primero');
+}
+
+{
+  const result = deduplicateLoadedEvents([
+    event({ id: 'fecha-a' }),
+    event({ id: 'fecha-b', date: '2026-12-07' }),
+    event({ id: 'municipio-c', city: 'Lorca' })
+  ]);
+  assert.equal(result.length, 3, 'No se deben unir eventos de fechas o municipios diferentes');
+}
+
+{
+  const result = deduplicateLoadedEvents([
+    event({ id: 'ordinal-a', name: 'XLVIII Carrera de Águilas 2026' }),
+    event({ id: 'ordinal-b', name: 'Carrera de Águilas' })
+  ]);
+  assert.equal(result.length, 1, 'Las variantes equivalentes del nombre deben agruparse');
+}
+
+{
+  const result = deduplicateLoadedEvents([
+    event({ id: 'sin-sede-a', city: '' }),
+    event({ id: 'sin-sede-b', city: '' })
+  ]);
+  assert.equal(result.length, 2, 'Dos eventos sin sede confirmada no deben fusionarse');
+}
+
+{
+  assert.equal(eventNameKey('X Caminata Solidaria Contra el Cáncer Cieza 2026'),
+    eventNameKey('Caminata Solidaria Contra el Cáncer Cieza'),
+    'El ordinal de edición de una caminata no debe crear un segundo evento');
+}
+
+{
+  assert.equal(safePosterUrl('https://www.alcanzatumeta.es/images/marcas/asuspuestos.png'), '',
+    'Un logotipo corporativo no debe mostrarse como cartel');
+  assert.equal(safePosterUrl('https://www.alcanzatumeta.es/carteles/cieza-2026.jpg'),
+    'https://www.alcanzatumeta.es/carteles/cieza-2026.jpg',
+    'Un cartel real debe conservarse');
+}
+
+console.log('Pruebas frontend: 5 bloques correctos (carteles, metadatos, fecha/municipio, nombres y sede pendiente).');

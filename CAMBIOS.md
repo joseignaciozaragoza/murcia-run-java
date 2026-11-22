@@ -23,8 +23,10 @@ El recolector:
 - solo admite eventos cuya localidad se identifica dentro de la Región de Murcia;
 - excluye fechas pasadas;
 - deduplica por URL y por nombre, fecha y municipio;
-- conserva los documentos de Firestore que tengan una fuente autorizada;
-- retira los documentos que procedan de fuentes no autorizadas al completar una sincronización válida.
+- actualiza o reutiliza documentos de eventos de las cuatro fuentes autorizadas;
+- no elimina automáticamente documentos de Firestore, incluidos registros históricos de fuentes anteriores;
+- la web solo representa eventos que superan la validación de fuente, fecha, localidad y URL;
+- cualquier limpieza histórica se mantiene como proceso separado, basado en export, informe y autorización expresa.
 
 ## Automatización
 - GitHub Actions ejecuta el recolector a las 06:00 de Europe/Madrid durante todo el año.

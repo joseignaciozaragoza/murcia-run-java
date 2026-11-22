@@ -129,6 +129,31 @@ public class Main {
             }
 
             System.out.println("Sincronizando " + carreras.size() + " eventos válidos...");
+            // Indexar documentos existentes por identidad real del evento. Se reutiliza
+            // el documento que ya tenga cartel para no crear otra ficha al cambiar la URL fuente.
+            Map<String, String> documentoPorEvento = new HashMap<>();
+            Map<String, Boolean> cartelPorEvento = new HashMap<>();
+            for (QueryDocumentSnapshot existente : db.collection("carreras").get().get().getDocuments()) {
+                String nombreExistente = String.valueOf(existente.getString("nombre") == null ? "" : existente.getString("nombre"));
+                String fechaExistente = String.valueOf(existente.getString("fecha") == null ? "" : existente.getString("fecha"));
+                String municipioExistente = existente.getString("municipio");
+                if (municipioExistente == null || municipioExistente.trim().isEmpty()) municipioExistente = existente.getString("ciudad");
+                LocalDate fechaParseada = parsearFecha(fechaExistente, LocalDate.now(ZoneId.of("Europe/Madrid")));
+                // Una ficha sin fecha interpretable no puede usarse como identidad:
+                // nunca se debe asignar la fecha de hoy por defecto al deduplicar.
+                if (fechaParseada == null) continue;
+                String claveExistente = construirClaveEvento(nombreExistente, fechaParseada, municipioExistente);
+                if (claveExistente.isEmpty()) continue;
+                Object cartelExistente = existente.get("imagen");
+                boolean tieneCartel = cartelExistente instanceof String
+                        && (((String) cartelExistente).startsWith("https://") || ((String) cartelExistente).startsWith("http://"));
+                if (!documentoPorEvento.containsKey(claveExistente)
+                        || (tieneCartel && !cartelPorEvento.getOrDefault(claveExistente, false))) {
+                    documentoPorEvento.put(claveExistente, existente.getId());
+                    cartelPorEvento.put(claveExistente, tieneCartel);
+                }
+            }
+
             WriteBatch batch = db.batch();
             int pendientes = 0;
             int guardados = 0;
@@ -139,8 +164,28 @@ public class Main {
                 String nombre = (String) carrera.get("nombre");
                 if (urlInscripcion == null || urlInscripcion.isEmpty() || !esTituloValido(nombre)) continue;
 
-                // Mantiene el ID anterior para actualizar sin duplicar documentos.
-                String docId = "carrera_" + Math.abs((long) urlInscripcion.hashCode());
+                LocalDate fechaEvento = parsearFecha(String.valueOf(carrera.get("fecha")), LocalDate.now(ZoneId.of("Europe/Madrid")));
+                // Si la fuente no aporta una fecha válida, conservar el evento sin
+                // asociarlo a otra prueba ni inventar que se celebra hoy.
+                if (fechaEvento == null) {
+                    System.out.println("EVENTO_OMITIDO_FECHA_NO_VALIDA -> " + nombre
+                            + " | fecha=" + carrera.get("fecha")
+                            + " | fuente=" + carrera.get("fuente"));
+                    continue;
+                }
+                String claveEvento = construirClaveEvento(nombre, fechaEvento, String.valueOf(carrera.get("municipio")));
+                // Si no se conoce el municipio, no agrupar con otras pruebas de sede desconocida:
+                // conservar el evento usando su URL estable como identidad de respaldo.
+                String docId = claveEvento.isEmpty()
+                        ? construirIdDocumentoEvento("", urlInscripcion)
+                        : documentoPorEvento.get(claveEvento);
+                if (docId == null) docId = construirIdDocumentoEvento(claveEvento, urlInscripcion);
+                // No escribir null: SetOptions.merge() debe conservar un cartel anterior.
+                Object cartelNuevo = carrera.get("imagen");
+                if (!(cartelNuevo instanceof String)
+                        || (!((String) cartelNuevo).startsWith("https://") && !((String) cartelNuevo).startsWith("http://"))) {
+                    carrera.remove("imagen");
+                }
                 batch.set(db.collection("carreras").document(docId), carrera, SetOptions.merge());
                 pendientes++;
                 guardados++;
@@ -154,22 +199,7 @@ public class Main {
 
             if (pendientes > 0) batch.commit().get();
 
-            // Limpia de Firestore fichas antiguas que nunca fueron competiciones (botones, legales o publicidad).
-            WriteBatch limpieza = db.batch();
-            int eliminados = 0;
-            for (QueryDocumentSnapshot existente : db.collection("carreras").get().get().getDocuments()) {
-                Object nombreAntiguo = existente.get("nombre");
-                Object fuenteAntigua = existente.get("fuente");
-                if (!(nombreAntiguo instanceof String)
-                        || !esTituloValido((String) nombreAntiguo)
-                        || !(fuenteAntigua instanceof String)
-                        || !esFuenteAutorizada((String) fuenteAntigua)) {
-                    limpieza.delete(existente.getReference());
-                    eliminados++;
-                    if (eliminados % 400 == 0) { limpieza.commit().get(); limpieza = db.batch(); }
-                }
-            }
-            if (eliminados % 400 != 0) limpieza.commit().get();
+            // No borrar documentos automáticamente. La depuración histórica requiere informe y autorización.
             // Marca la sincronización global solo después de completar escrituras y limpieza.
             Map<String, Object> estadoCalendario = new HashMap<>();
             estadoCalendario.put("ultima_actualizacion", new Date());
@@ -177,7 +207,7 @@ public class Main {
             estadoCalendario.put("estado", "ok");
             db.collection("estado").document("calendario").set(estadoCalendario, SetOptions.merge()).get();
             System.out.println("Proceso finalizado. Eventos sincronizados: " + guardados
-                    + ". Fichas basura eliminadas: " + eliminados + ".");
+                    + ". No se han eliminado documentos de Firestore.");
         } catch (Exception e) {
             System.err.println("Error general: " + e.getMessage());
             e.printStackTrace();
@@ -443,10 +473,12 @@ public class Main {
         }
     }
 
-    private static boolean esImagenCartelValida(String image, String contexto) {
+    static boolean esImagenCartelValida(String image, String contexto) {
         if (image == null || (!image.startsWith("https://") && !image.startsWith("http://"))) return false;
+        String ruta = image.toLowerCase(Locale.ROOT).split("[?#]", 2)[0];
+        // No considerar como cartel los logotipos de marca compartidos por el portal.
+        if (ruta.contains("/images/marcas/") || ruta.endsWith("/asuspuestos.png")) return false;
         String normalizado = normalizarTexto(image + " " + (contexto == null ? "" : contexto));
-        String ruta = image.toLowerCase(Locale.ROOT).split("\\?")[0];
         if (ruta.endsWith(".svg") || ruta.endsWith(".ico")) return false;
         if (normalizado.contains("logo") || normalizado.contains("avatar")
                 || normalizado.contains("favicon") || normalizado.contains("placeholder")
@@ -881,6 +913,34 @@ public class Main {
         return null;
     }
 
+    // Canonicaliza únicamente las fichas públicas de Alcanza Tu Meta.
+    // Las rutas internas (/panelmanager/...) y subpáginas (/inscripcion-previa)
+    // no representan eventos independientes y se descartan.
+    static String normalizarUrlAlcanzaTuMeta(String href) {
+        if (href == null || href.trim().isEmpty()) return null;
+        try {
+            java.net.URI uri = java.net.URI.create(href.trim());
+            String host = uri.getHost();
+            if (host == null || (!host.equalsIgnoreCase("www.alcanzatumeta.es")
+                    && !host.equalsIgnoreCase("alcanzatumeta.es"))) return null;
+            String ruta = uri.getRawPath() == null ? "" : uri.getRawPath();
+            while (ruta.length() > 1 && ruta.endsWith("/")) {
+                ruta = ruta.substring(0, ruta.length() - 1);
+            }
+            if (ruta.isEmpty() || ruta.equals("/")) return null;
+            // Solo se acepta el slug público de primer nivel.
+            if (ruta.substring(1).contains("/")) return null;
+            String slug = ruta.substring(1);
+            if (slug.equalsIgnoreCase("calendario") || slug.equalsIgnoreCase("resultados")
+                    || slug.equalsIgnoreCase("panelmanager")
+                    || slug.toLowerCase(Locale.ROOT).contains("inscripcion-previa")) return null;
+            // Se eliminan host alternativo, query de seguimiento y barra final.
+            return "https://www.alcanzatumeta.es/" + slug;
+        } catch (Exception urlInvalida) {
+            return null;
+        }
+    }
+
     private static void rastrearPortal(LinkedHashMap mapaUnico,
                                        HashMap nombresVistos,
                                        String urlPortal,
@@ -904,17 +964,11 @@ public class Main {
                 String href = a.attr("abs:href").trim();
                 if (!href.startsWith("http") || href.equals(urlPortal) || href.contains("#")) continue;
 
-                String hrefLower = href.toLowerCase();
                 if (fuente.equals("Alcanza Tu Meta")) {
-                    try {
-                        java.net.URI uriEvento = java.net.URI.create(href);
-                        String ruta = uriEvento.getPath() == null ? "" : uriEvento.getPath();
-                        if (!uriEvento.getHost().equalsIgnoreCase("www.alcanzatumeta.es")
-                                && !uriEvento.getHost().equalsIgnoreCase("alcanzatumeta.es")) continue;
-                        if (ruta.isEmpty() || ruta.equals("/") || ruta.substring(1).contains("/")) continue;
-                        if (ruta.equalsIgnoreCase("/calendario") || ruta.equalsIgnoreCase("/resultados")) continue;
-                    } catch (Exception urlInvalida) { continue; }
+                    href = normalizarUrlAlcanzaTuMeta(href);
+                    if (href == null) continue;
                 }
+                String hrefLower = href.toLowerCase(Locale.ROOT);
                 // Excluir enlaces secundarios de inscritos, espera, resultados o redes
                 if (hrefLower.contains("facebook.com") || hrefLower.contains("instagram.com") ||
                     hrefLower.contains("twitter.com") || hrefLower.contains("whatsapp.com") ||
@@ -1022,11 +1076,56 @@ public class Main {
     }
 
 
+    // Identidad compartida para deduplicación y persistencia: nombre + fecha + municipio.
+    static String construirClaveEvento(String nombre, LocalDate fecha, String municipio) {
+        if (nombre == null || fecha == null || municipio == null || municipio.trim().isEmpty()
+                || normalizarTexto(municipio).equals("region de murcia")) return "";
+        String nombreClave = claveNombreEvento(nombre);
+        String municipioCanonico = detectarMunicipio(municipio);
+        if (municipioCanonico == null || municipioCanonico.equals("Región de Murcia")) return "";
+        String municipioClave = normalizarTexto(municipioCanonico).replaceAll("[^a-z0-9]", "");
+        if (nombreClave.length() < 5 || municipioClave.isEmpty()) return "";
+        return nombreClave + "|" + fecha + "|" + municipioClave;
+    }
+
+
+    // Identidad usada durante el rastreo. Con sede confirmada comparte la clave
+    // nombre+fecha+municipio de Firestore; sin sede, solo deduplica la misma URL.
+    static String construirClaveRegistro(String nombre, LocalDate fecha, String municipio, String href) {
+        String claveEvento = construirClaveEvento(nombre, fecha, municipio);
+        if (!claveEvento.isEmpty()) return "evento|" + claveEvento;
+        if (href == null || href.trim().isEmpty()) return "";
+        try {
+            java.net.URI uri = java.net.URI.create(href.trim()).normalize();
+            String host = uri.getHost();
+            if (host == null) return "";
+            String ruta = uri.getRawPath() == null ? "" : uri.getRawPath();
+            while (ruta.length() > 1 && ruta.endsWith("/")) {
+                ruta = ruta.substring(0, ruta.length() - 1);
+            }
+            return "url|" + host.toLowerCase(Locale.ROOT) + ruta;
+        } catch (Exception urlInvalida) {
+            return "";
+        }
+    }
+
+    // Identificador determinista. Sin municipio fiable, la URL evita falsos duplicados
+    // entre eventos distintos que comparten nombre y fecha pero tienen sede pendiente.
+    static String construirIdDocumentoEvento(String claveEvento, String urlInscripcion) {
+        if (claveEvento == null || claveEvento.isEmpty()) {
+            if (urlInscripcion == null || urlInscripcion.trim().isEmpty()) return "";
+            return "fuente_" + Integer.toUnsignedString(urlInscripcion.hashCode());
+        }
+        String idDeterminista = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(claveEvento.getBytes(StandardCharsets.UTF_8));
+        return "evento_" + idDeterminista;
+    }
+
     // Ignora el ordinal de edición y el año al comparar nombres de pruebas con
     // el mismo día y localidad (p. ej. "40 Subida..." frente a "XLVIII Subida...").
-    private static String claveNombreEvento(String titulo) {
+    static String claveNombreEvento(String titulo) {
         String nombre = normalizarTexto(titulo).replaceAll("\\b20\\d{2}\\b", " ").trim();
-        nombre = nombre.replaceFirst("^(?:[ivxlcdm]{1,8}|\\d{1,3})\\s+(?=(?:carrera|cross|subida|media|maraton|trail|milla|san|ruta|vuelta|desafio|desafio|marcha)\\b)", "");
+        nombre = nombre.replaceFirst("^(?:[ivxlcdm]{1,8}|\\d{1,3})\\s+(?=(?:carrera|cross|subida|media|maraton|trail|milla|san|ruta|vuelta|desafio|marcha|caminata|duatlon|triatlon|acuatlon|ciclismo|mtb|btt|hyrox|crossfit|10k|5k|21k|atletismo|natacion)\\b)", "");
         return nombre.replaceAll("[^a-z0-9]", "");
     }
 
@@ -1075,12 +1174,24 @@ public class Main {
 
         // Deduplicar por nombre + fecha + municipio. El nombre por sí solo no identifica
         // una prueba: puede repetirse en distintas ediciones, localidades o disciplinas.
-        String claveNombre = claveNombreEvento(titulo);
-        String claveFecha = fechaDetectada != null ? fechaDetectada.toString() : "sin-fecha";
-        String claveMunicipio = normalizarTexto(municipio).replaceAll("[^a-z0-9]", "");
-        String claveEvento = claveNombre + "|" + claveFecha + "|" + claveMunicipio;
+        // Reutilizar exactamente la misma identidad canónica que la persistencia.
+        // Si falta una sede fiable, usar la URL como respaldo: dos pruebas sin municipio
+        // no deben fusionarse solo porque compartan nombre y fecha.
+        String claveEvento = construirClaveRegistro(titulo, fechaDetectada, municipio, href);
+        if (claveEvento.isEmpty()) return;
         HashMap eventoPrevio = (HashMap) nombresVistos.get(claveEvento);
         if (eventoPrevio != null) {
+            // Registrar discrepancias para revisión; no cambiar modalidad silenciosamente.
+            String modalidadAnterior = String.valueOf(eventoPrevio.getOrDefault("modalidad", ""));
+            if (modalidad != null && !modalidad.trim().isEmpty()
+                    && !modalidadAnterior.trim().isEmpty()
+                    && !normalizarTexto(modalidad).equals(normalizarTexto(modalidadAnterior))) {
+                System.out.println("CONFLICTO_MODALIDAD_EVENTO -> " + titulo
+                        + " | fecha=" + fechaDetectada
+                        + " | municipio=" + municipio
+                        + " | modalidades=" + modalidadAnterior + " / " + modalidad
+                        + " | fuente=" + fuente + " | url=" + href);
+            }
             // Coincidencia exacta de nombre, fecha y sede: completar solo los datos que falten.
             if ((eventoPrevio.get("municipio") == null || "Región de Murcia".equals(eventoPrevio.get("municipio")))
                     && municipio != null && !"Región de Murcia".equals(municipio)) {
@@ -1119,8 +1230,10 @@ public class Main {
         c.put("fecha", fechaFormateada);
         c.put("orden", ordenTimestamp);
         c.put("modalidad", modalidad);
-        // Escribir también null para retirar carteles antiguos que se asociaron por error.
-        c.put("imagen", imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://")) ? imagen : null);
+        // Si esta fuente no aporta cartel, omitir el campo: nunca borrar una imagen válida existente.
+        if (imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
+            c.put("imagen", imagen);
+        }
         c.put("actualizado_el", new Date().toInstant().toString());
         nombresVistos.put(claveEvento, c);
         mapaUnico.put(href, c);
@@ -1158,7 +1271,7 @@ public class Main {
         return defecto;
     }
 
-    private static LocalDate parsearFecha(String texto, LocalDate hoy) {
+    static LocalDate parsearFecha(String texto, LocalDate hoy) {
         if (texto == null) return null;
 
         // Formatos de las fichas FAMU: 15NOV'26, 5/6SEP'26, etc.
@@ -1307,7 +1420,7 @@ public class Main {
         return !genericos.contains(lower);
     }
 
-    private static String normalizarTexto(String texto) {
+    static String normalizarTexto(String texto) {
         if (texto == null) return "";
         String normalizado = java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD);
         return normalizado.replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT)
@@ -1386,7 +1499,7 @@ public class Main {
         return "Región de Murcia";
     }
 
-    private static String detectarMunicipio(String texto) {
+    static String detectarMunicipio(String texto) {
         if (texto == null) return "Región de Murcia";
         String normalizado = " " + normalizarTexto(texto) + " ";
 

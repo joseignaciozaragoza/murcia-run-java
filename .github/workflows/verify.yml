@@ -9,6 +9,7 @@ on:
       - 'src/main/java/**'
       - 'public/index.html'
       - 'pom.xml'
+      - 'scripts/**'
       - '.github/workflows/verify.yml'
   workflow_dispatch:
 
@@ -49,3 +50,9 @@ jobs:
           console.log('Módulo JavaScript extraído para comprobación:', target);
           NODE
           node --check "$(node -p "require('path').join(require('os').tmpdir(),'murciarun-check.mjs')")"
+      - name: Probar deduplicación del calendario web
+        run: node scripts/test-frontend-dedup.cjs
+      - name: Probar auditoría Firestore en solo lectura
+        run: node scripts/test-firestore-dedup-audit.cjs
+      - name: Probar plan de consolidación Firestore en solo lectura
+        run: node scripts/test-firestore-dedup-plan.cjs
