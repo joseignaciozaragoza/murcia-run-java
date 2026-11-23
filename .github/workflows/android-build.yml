@@ -1,0 +1,103 @@
+name: Compilar MurciaRun para Android
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'capacitor.config.ts'
+      - 'assets/**'
+      - 'public/**'
+      - '.github/workflows/android-build.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'capacitor.config.ts'
+      - 'assets/**'
+      - 'public/**'
+      - '.github/workflows/android-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: murciarun-android-build
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Generar APK de prueba y AAB de publicación
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v5
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Configurar Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Instalar Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Aceptar licencias e instalar Android 16
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Instalar dependencias web y Capacitor
+        run: npm install --no-audit --no-fund
+
+      - name: Crear plataforma Android
+        run: npx cap add android
+
+      - name: Generar iconos y pantalla de inicio oficiales
+        run: npx capacitor-assets generate --android --assetPath assets --iconBackgroundColor '#123e2b' --splashBackgroundColor '#f5f7f3'
+
+      - name: Sincronizar la aplicación web
+        run: npx cap sync android
+
+      - name: Configurar nombre y versión visibles
+        shell: bash
+        run: |
+          FILE="android/app/src/main/res/values/strings.xml"
+          if [ -f "$FILE" ]; then
+            sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">MurciaRun</string>#' "$FILE"
+          fi
+          GRADLE_FILE="android/app/build.gradle"
+          if [ -f "$GRADLE_FILE" ]; then
+            sed -i -E "s/versionName ['\"]1\.0['\"]/versionName '1.0.0'/" "$GRADLE_FILE"
+          fi
+
+      - name: Comprobar identificador y nivel de API
+        shell: bash
+        run: |
+          grep -q "com.murciarun.myapp" android/app/build.gradle
+          grep -q "targetSdkVersion = 36" android/variables.gradle
+
+      - name: Compilar APK de prueba y Android App Bundle
+        working-directory: android
+        run: ./gradlew --no-daemon clean assembleDebug bundleRelease
+
+      - name: Empaquetar proyecto Android para Android Studio
+        run: zip -qr MurciaRun-Android-Studio.zip android public assets package.json package-lock.json capacitor.config.ts
+
+      - name: Publicar artefactos de compilación
+        uses: actions/upload-artifact@v4
+        with:
+          name: MurciaRun-Android-API36
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+            MurciaRun-Android-Studio.zip
+          if-no-files-found: error
+          retention-days: 30
