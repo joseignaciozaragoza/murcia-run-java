@@ -25,6 +25,11 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 public class Main {
 
     private static final List MUNICIPIOS_MURCIA = Arrays.asList(
@@ -242,6 +247,9 @@ public class Main {
         // porque algunos enlaces de ficha/inscripción no contienen una ruta reconocible.
         rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto",
                 new String[]{"/panelmanager/", "/evento", "/carrera", "/inscripcion", "/prueba", "acuatlon", "triatlon", "duatlon", "senderismo", "trail", "mtb", "btt", "ciclismo"}, true);
+        // La agenda real de AsusPuestos se sirve como JSON: el HTML inicial solo contiene
+        // contenedores vacíos. Usar el endpoint público en vivo y mantener tarjetas como respaldo.
+        rastrearAsusPuestosApi(mapaUnico, nombresVistos);
         rastrearTarjetasPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto");
 
         // Cruzando la Meta: la agenda consultada actualmente solo publica pruebas de Andalucía;
@@ -772,6 +780,86 @@ public class Main {
                 .replaceAll("\\s+", " ").trim();
     }
 
+    // Fuente JSON utilizada por el calendario dinámico de AsusPuestos.
+    // La respuesta contiene "proximos" y "resultados", no una lista "eventos".
+    private static void rastrearAsusPuestosApi(LinkedHashMap mapaUnico, HashMap nombresVistos) {
+        final String endpoint = "https://www.asuspuestos.es/api/datos.php";
+        try {
+            Connection.Response response = Jsoup.connect(endpoint)
+                    .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                    .ignoreContentType(true).timeout(25000).execute();
+            JsonElement root = JsonParser.parseString(response.body());
+            if (!root.isJsonObject()) throw new IllegalStateException("La respuesta JSON no es un objeto");
+            JsonObject data = root.getAsJsonObject();
+            if (!data.has("ok") || !data.get("ok").getAsBoolean())
+                throw new IllegalStateException("La API no confirma ok=true");
+            JsonArray proximos = data.has("proximos") && data.get("proximos").isJsonArray()
+                    ? data.getAsJsonArray("proximos") : new JsonArray();
+            LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
+            int provinciaMurcia = 0, futuros = 0, nuevos = 0, repetidos = 0, invalidos = 0;
+            for (JsonElement item : proximos) {
+                if (!item.isJsonObject()) { invalidos++; continue; }
+                JsonObject evento = item.getAsJsonObject();
+                if (!"30".equals(jsonTexto(evento, "provincia"))) continue;
+                provinciaMurcia++;
+                String nombre = limpiarTituloCarrera(jsonTexto(evento, "nombre"));
+                String localidad = jsonTexto(evento, "localidad");
+                String slug = jsonTexto(evento, "slug");
+                long timestamp;
+                try { timestamp = evento.get("fecha").getAsLong(); }
+                catch (Exception sinFecha) { invalidos++; continue; }
+                if (timestamp <= 0 || nombre.isEmpty() || localidad.isEmpty() || slug.isEmpty() || !esTituloValido(nombre)) {
+                    invalidos++; continue;
+                }
+                LocalDate fecha = java.time.Instant.ofEpochSecond(timestamp)
+                        .atZone(ZoneId.of("Europe/Madrid")).toLocalDate();
+                if (fecha.isBefore(hoy)) continue;
+                futuros++;
+                String municipio = normalizarNombreLocalidad(localidad);
+                String urlFicha = normalizarUrlAlcanzaTuMeta("https://www.alcanzatumeta.es/" + slug);
+                if (urlFicha == null) { invalidos++; continue; }
+                String codigo = jsonTexto(evento, "modalidad");
+                String distancias = jsonTexto(evento, "distancias");
+                String modalidad = modalidadAsusPuestos(codigo, nombre, distancias);
+                String cartel = jsonTexto(evento, "cartel");
+                if (cartel != null && !cartel.isEmpty() && !cartel.startsWith("https://") && !cartel.startsWith("http://")) cartel = null;
+                int antes = mapaUnico.size();
+                registrarCarrera(mapaUnico, nombresVistos, nombre, urlFicha, "AsusPuestos", municipio, fecha, modalidad, cartel);
+                if (mapaUnico.size() > antes) nuevos++; else repetidos++;
+            }
+            System.out.println("OK -> AsusPuestos API | proximos=" + proximos.size()
+                    + " | provincia Murcia (30)=" + provinciaMurcia + " | futuros=" + futuros
+                    + " | nuevos=" + nuevos + " | repetidos=" + repetidos + " | invalidos=" + invalidos + ".");
+        } catch (Exception e) {
+            System.out.println("Aviso AsusPuestos API: " + e.getMessage() + ". Se mantienen los otros recolectores y el respaldo HTML.");
+        }
+    }
+
+    private static String jsonTexto(JsonObject objeto, String campo) {
+        if (objeto == null || !objeto.has(campo) || objeto.get(campo).isJsonNull()) return "";
+        try { return objeto.get(campo).getAsString().trim(); } catch (Exception ignorado) { return ""; }
+    }
+
+    private static String normalizarNombreLocalidad(String localidad) {
+        if (localidad == null || localidad.trim().isEmpty()) return "Región de Murcia";
+        String limpia = localidad.trim().replaceAll("\\s+", " ");
+        String detectado = detectarMunicipio(limpia);
+        return detectado.equals("Región de Murcia") ? limpia : detectado;
+    }
+
+    static String modalidadAsusPuestos(String codigo, String nombre, String distancias) {
+        String code = codigo == null ? "" : codigo.trim().toUpperCase(Locale.ROOT);
+        String texto = (nombre == null ? "" : nombre) + " " + (distancias == null ? "" : distancias);
+        if ("TRI".equals(code)) return "Triatlón";
+        if ("DU".equals(code) || "DC".equals(code)) return "Duatlón";
+        if ("AC".equals(code)) return "Acuatlón";
+        if ("CT".equals(code)) return "Campo a través";
+        if ("TRS".equals(code)) return detectarModalidad(texto, "Trail");
+        if ("MTB".equals(code) || "BTT".equals(code)) return "MTB";
+        if ("CYC".equals(code) || "ROAD".equals(code)) return "Ciclismo de carretera";
+        if ("OBS".equals(code) || "MLT".equals(code)) return detectarModalidad(texto, "Carrera de obstáculos");
+        return detectarModalidad(texto, "Asfalto");
+    }
     // Lee tarjetas de agendas que publican sus eventos como bloques visuales y no
     // enlazan el título con una URL que cumpla los patrones clásicos del rastreador.
     private static void rastrearTarjetasPortal(LinkedHashMap mapaUnico,
