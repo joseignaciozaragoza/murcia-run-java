@@ -47,7 +47,7 @@ jobs:
           java-version: '21'
 
       - name: Instalar Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Aceptar licencias e instalar Android 16
         run: |
