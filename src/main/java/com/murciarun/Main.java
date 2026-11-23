@@ -238,11 +238,15 @@ public class Main {
         rastrearPortal(mapaUnico, nombresVistos, "https://www.alcanzatumeta.es/calendario", "Alcanza Tu Meta", "Asfalto",
                 new String[]{"/"}, true);
 
-        // AsusPuestos: la agenda se pinta en tarjetas; se leen también los encabezados
-        // porque algunos enlaces de ficha/inscripción no contienen una ruta reconocible.
-        rastrearPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto",
-                new String[]{"/panelmanager/", "/evento", "/carrera", "/inscripcion", "/prueba", "acuatlon", "triatlon", "duatlon", "senderismo", "trail", "mtb", "btt", "ciclismo"}, true);
-        rastrearTarjetasPortal(mapaUnico, nombresVistos, "https://www.asuspuestos.es/", "Asuspuestos", "Asfalto");
+        // AsusPuestos carga las tarjetas mediante JavaScript; el HTML inicial está vacío.
+        // Se consume su API JSON en directo y se filtra por provincia 30 (Murcia).
+        // Las fichas públicas usan los slugs de Alcanza Tu Meta, por lo que la identidad
+        // nombre + fecha + municipio permite fusionarlas con la captura anterior sin duplicar.
+        for (AsusPuestosApi.Evento evento : AsusPuestosApi.descargarEventosMurcia()) {
+            registrarCarrera(mapaUnico, nombresVistos, evento.nombre(), evento.url(),
+                    "Asuspuestos", evento.municipio(), evento.fecha(),
+                    evento.modalidad(), evento.cartel());
+        }
 
         // Cruzando la Meta: la agenda consultada actualmente solo publica pruebas de Andalucía;
         // se mantiene el filtro estricto de sede en la Región de Murcia.
