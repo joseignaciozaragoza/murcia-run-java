@@ -1,0 +1,19 @@
+{
+  "name": "murciarun",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MurciaRun - Calendario de competiciones deportivas de la Región de Murcia",
+  "scripts": {
+    "android:prepare": "cap sync android",
+    "android:open": "cap open android",
+    "android:assets": "capacitor-assets generate --android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.0.0"
+  }
+}
