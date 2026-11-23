@@ -39,7 +39,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
 
       - name: Configurar Java
         uses: actions/setup-java@v5
@@ -50,10 +49,10 @@ jobs:
       - name: Instalar Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Instalar plataforma Android 16
+      - name: Aceptar licencias e instalar Android 16
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
           yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Instalar dependencias web y Capacitor
         run: npm install --no-audit --no-fund
@@ -67,19 +66,23 @@ jobs:
       - name: Sincronizar la aplicación web
         run: npx cap sync android
 
-      - name: Configurar nombre visible
+      - name: Configurar nombre y versión visibles
         shell: bash
         run: |
           FILE="android/app/src/main/res/values/strings.xml"
           if [ -f "$FILE" ]; then
             sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">MurciaRun</string>#' "$FILE"
           fi
+          GRADLE_FILE="android/app/build.gradle"
+          if [ -f "$GRADLE_FILE" ]; then
+            sed -i -E "s/versionName ['\"]1\.0['\"]/versionName '1.0.0'/" "$GRADLE_FILE"
+          fi
 
       - name: Comprobar identificador y nivel de API
         shell: bash
         run: |
-          grep -R "com.murciarun.myapp" android/app/build.gradle android/app/build.gradle.kts >/dev/null
-          grep -R "targetSdkVersion = 36\|targetSdkVersion 36" android/variables.gradle android/app/build.gradle android/app/build.gradle.kts >/dev/null
+          grep -q "com.murciarun.myapp" android/app/build.gradle
+          grep -q "targetSdkVersion = 36" android/variables.gradle
 
       - name: Compilar APK de prueba y Android App Bundle
         working-directory: android
