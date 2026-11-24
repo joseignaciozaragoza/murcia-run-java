@@ -343,24 +343,25 @@ public class Main {
 
     static LocalDate extraerFechaMaratonMurcia(String texto) {
         if (texto == null || texto.trim().isEmpty()) return null;
+        // Normalizar primero elimina tildes y unifica mayúsculas/minúsculas.
+        // Así se admiten "Sábado", "SABADO" y "sabado", además de meses completos.
+        String normalizado = normalizarTexto(texto);
         Matcher principal = Pattern.compile(
-                "(?i)42K\\s*[-–]\\s*21K\\s*(\\d{1,2})[-/]([a-z]{3,9})[-/](20\\d{2})")
-                .matcher(texto);
+                "42k\\s*[-–]\\s*21k\\s*(\\d{1,2})[-/]([a-z]{3,9})[-/](20\\d{2})")
+                .matcher(normalizado);
         if (principal.find()) {
             LocalDate fecha = crearFechaMaratonMurcia(principal.group(1), principal.group(2), principal.group(3));
             if (fecha != null) return fecha;
         }
 
-        // Formatos usados por las fichas 5K y Mini Maratón: "Sábado 6 de febrero de 2027"
-        // y "sábado día 06 de FEBRERO 2027".
         Matcher ficha = Pattern.compile(
-                "(?i)(?:s[aá]bado|domingo)\\s+(?:dia\\s+)?(\\d{1,2})\\s+(?:de\\s+)?([a-záéíóú]{3,9})\\s+(?:de\\s+)?(20\\d{2})")
-                .matcher(texto);
+                "(?:sabado|domingo)\\s+(?:dia\\s+)?(\\d{1,2})\\s+(?:de\\s+)?([a-z]{3,9})\\s+(?:de\\s+)?(20\\d{2})")
+                .matcher(normalizado);
         if (ficha.find()) return crearFechaMaratonMurcia(ficha.group(1), ficha.group(2), ficha.group(3));
 
         Matcher etiqueta = Pattern.compile(
-                "(?i)fecha y hora de salida\\s+(\\d{1,2})\\s+de\\s+([a-z]{3,9})\\s+de\\s+(20\\d{2})")
-                .matcher(texto);
+                "fecha y hora de salida\\s+(\\d{1,2})\\s+de\\s+([a-z]{3,9})\\s+de\\s+(20\\d{2})")
+                .matcher(normalizado);
         if (etiqueta.find()) return crearFechaMaratonMurcia(etiqueta.group(1), etiqueta.group(2), etiqueta.group(3));
         return null;
     }
