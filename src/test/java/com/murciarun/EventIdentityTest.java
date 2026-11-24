@@ -102,9 +102,13 @@ class EventIdentityTest {
     }
 
     @Test
-    void fechaOficialDeMaratonMurciaSeDetectaDesdeLaPortada() {
+    void fechasOficialesDeMaratonMurciaSeDetectanEnPortadaYFichas() {
         assertEquals(LocalDate.of(2027, 2, 7),
                 Main.extraerFechaMaratonMurcia("42K - 21K07-FEB-2027 INSCRIPCIONES 2027"));
+        assertEquals(LocalDate.of(2027, 2, 6),
+                Main.extraerFechaMaratonMurcia("Sábado 6 de febrero de 2027 a las 9:00 h."));
+        assertEquals(LocalDate.of(2027, 2, 6),
+                Main.extraerFechaMaratonMurcia("sábado día 06 de FEBRERO 2027 con salida"));
         assertNull(Main.extraerFechaMaratonMurcia("42K - 21K fecha por confirmar"));
     }
 
