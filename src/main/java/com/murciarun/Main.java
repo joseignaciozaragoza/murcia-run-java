@@ -338,8 +338,10 @@ public class Main {
         } catch (Exception e) { return ""; }
     }
 
-    private static boolean esTituloPocoDescriptivo(String titulo) {
+    static boolean esTituloPocoDescriptivo(String titulo) {
         String n = normalizarTexto(titulo);
+        // Es el encabezado comercial de la portada de Alcanza Tu Meta, no una prueba deportiva.
+        if (n.equals("encuentra tu proxima meta")) return true;
         return n.matches("(hibrida|hibrido|hybrid|fitness race|crossfit|hyrox|hyroxx)\\s*(\\d{1,2}\\s*(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic).*)?")
                 || n.matches("(evento|prueba|competicion)\\s*\\d*");
     }
