@@ -355,7 +355,7 @@ public class Main {
         // Así se admiten "Sábado", "SABADO" y "sabado", además de meses completos.
         String normalizado = normalizarTexto(texto);
         Matcher principal = Pattern.compile(
-                "42k\\s*[-–]\\s*21k\\s*(\\d{1,2})[-/]([a-z]{3,9})[-/](20\\d{2})")
+                "42k\\s*21k\\s*(\\d{1,2})\\s+([a-z]{3,9})\\s+(20\\d{2})")
                 .matcher(normalizado);
         if (principal.find()) {
             LocalDate fecha = crearFechaMaratonMurcia(principal.group(1), principal.group(2), principal.group(3));
