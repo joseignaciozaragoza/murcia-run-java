@@ -54,12 +54,12 @@ function extractFunction(name) {
   throw new Error('Función sin cierre: ' + name);
 }
 
-const names = ['safeHttpUrl', 'safePosterUrl', 'normalizeSource', 'isIgnoredEventName', 'eventNameKey', 'eventCityKey', 'deduplicateLoadedEvents'];
+const names = ['safeHttpUrl', 'safePosterUrl', 'posterFromFirestoreData', 'normalizeSource', 'isIgnoredEventName', 'eventNameKey', 'eventCityKey', 'deduplicateLoadedEvents'];
 const source = names.map(extractFunction).join('\n') +
-  '\nmodule.exports = { deduplicateLoadedEvents, eventNameKey, safePosterUrl, isIgnoredEventName };';
+  '\nmodule.exports = { deduplicateLoadedEvents, eventNameKey, safePosterUrl, posterFromFirestoreData, isIgnoredEventName };';
 const sandbox = { module: { exports: {} }, URL };
 vm.runInNewContext(source, sandbox, { filename: 'murciarun-dedup-functions.cjs' });
-const { deduplicateLoadedEvents, eventNameKey, safePosterUrl, isIgnoredEventName } = sandbox.module.exports;
+const { deduplicateLoadedEvents, eventNameKey, safePosterUrl, posterFromFirestoreData, isIgnoredEventName } = sandbox.module.exports;
 
 function event(overrides = {}) {
   return {
@@ -75,6 +75,18 @@ function event(overrides = {}) {
     activities: [],
     ...overrides
   };
+}
+
+assert.match(html, /referrerpolicy="no-referrer"/, 'Las imágenes deben evitar bloqueos de hotlink por cabeceras Referer');
+{
+  const validPoster = 'https://www.alcanzatumeta.es/uploads/Cartel/carrera-real.jpg';
+  const genericLogo = 'https://www.alcanzatumeta.es/images/marcas/asuspuestos.png';
+  assert.equal(posterFromFirestoreData({ imagen: genericLogo, cartel: validPoster }), validPoster,
+    'Un logotipo en imagen no debe ocultar un cartel válido guardado en cartel');
+  assert.equal(posterFromFirestoreData({ imagen: '', poster: validPoster }), validPoster,
+    'Debe recuperar el siguiente campo que contenga un cartel válido');
+  assert.equal(posterFromFirestoreData({ imagen: genericLogo, cartel: 'https://ejemplo.es/logo.png' }), '',
+    'No debe presentar logotipos como carteles');
 }
 
 {
