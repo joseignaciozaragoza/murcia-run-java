@@ -1500,8 +1500,7 @@ public class Main {
         return normalizada.equals("alcanza tu meta")
                 || normalizada.equals("asuspuestos")
                 || normalizada.equals("cruzando la meta")
-                || normalizada.equals("dorsal21")
-                || normalizada.equals("maraton murcia");
+                || normalizada.equals("dorsal21");
     }
 
     private static boolean esTituloValido(String titulo) {
