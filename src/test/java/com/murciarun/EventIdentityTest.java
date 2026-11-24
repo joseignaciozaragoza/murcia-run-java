@@ -62,6 +62,32 @@ class EventIdentityTest {
     }
 
     @Test
+    void unaImagenGenericaNoBloqueaLaRecuperacionDeUnCartelReal() {
+        assertTrue(Main.debeReemplazarCartel(
+                "https://www.alcanzatumeta.es/images/marcas/asuspuestos.png",
+                "https://www.alcanzatumeta.es/uploads/Cartel/carrera-real.jpg",
+                "Cross Escolar Jumilla 2026"));
+        assertTrue(Main.debeReemplazarCartel(null,
+                "https://www.alcanzatumeta.es/uploads/Cartel/carrera-real.jpg",
+                "Cross Escolar Jumilla 2026"));
+    }
+
+    @Test
+    void unCartelValidoNuncaSeSustituyePorUnLogotipo() {
+        assertFalse(Main.debeReemplazarCartel(
+                "https://www.alcanzatumeta.es/uploads/Cartel/carrera-real.jpg",
+                "https://www.alcanzatumeta.es/images/marcas/asuspuestos.png",
+                "Cross Escolar Jumilla 2026"));
+    }
+
+    @Test
+    void noSeAceptanLogotiposComoCandidatoDeCartel() {
+        assertFalse(Main.debeReemplazarCartel(null,
+                "https://ejemplo.es/assets/logo-evento.png",
+                "Carrera Popular de Murcia"));
+    }
+
+    @Test
     void logotipoGenericoDelPortalNoSeAceptaComoCartel() {
         assertFalse(Main.esImagenCartelValida(
                 "https://www.alcanzatumeta.es/images/marcas/asuspuestos.png", ""));
