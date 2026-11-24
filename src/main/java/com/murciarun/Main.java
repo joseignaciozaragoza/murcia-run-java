@@ -370,6 +370,9 @@ public class Main {
             int dia = Integer.parseInt(diaTexto);
             String mesNormalizado = normalizarTexto(mesTexto).replace(" ", "");
             Integer mes = (Integer) MESES.get(mesNormalizado);
+            if (mes == null && mesNormalizado.length() >= 3) {
+                mes = (Integer) MESES.get(mesNormalizado.substring(0, 3));
+            }
             if (mes == null) return null;
             return LocalDate.of(Integer.parseInt(anioTexto), mes, dia);
         } catch (Exception fechaInvalida) {
