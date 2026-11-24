@@ -146,7 +146,7 @@ public class Main {
                 if (claveExistente.isEmpty()) continue;
                 Object cartelExistente = existente.get("imagen");
                 boolean tieneCartel = cartelExistente instanceof String
-                        && (((String) cartelExistente).startsWith("https://") || ((String) cartelExistente).startsWith("http://"));
+                        && esImagenCartelValida((String) cartelExistente, "cartel " + nombreExistente);
                 if (!documentoPorEvento.containsKey(claveExistente)
                         || (tieneCartel && !cartelPorEvento.getOrDefault(claveExistente, false))) {
                     documentoPorEvento.put(claveExistente, existente.getId());
@@ -183,7 +183,7 @@ public class Main {
                 // No escribir null: SetOptions.merge() debe conservar un cartel anterior.
                 Object cartelNuevo = carrera.get("imagen");
                 if (!(cartelNuevo instanceof String)
-                        || (!((String) cartelNuevo).startsWith("https://") && !((String) cartelNuevo).startsWith("http://"))) {
+                        || !esImagenCartelValida((String) cartelNuevo, "cartel " + nombre)) {
                     carrera.remove("imagen");
                 }
                 batch.set(db.collection("carreras").document(docId), carrera, SetOptions.merge());
@@ -302,9 +302,10 @@ public class Main {
             }
 
             Object imagenActual = evento.get("imagen");
+            // Un enlace HTTP no garantiza que sea un cartel: los logos y placeholders
+            // no deben impedir volver a consultar la ficha original.
             if (imagenActual instanceof String
-                    && (((String) imagenActual).startsWith("https://")
-                    || ((String) imagenActual).startsWith("http://"))) continue;
+                    && esImagenCartelValida((String) imagenActual, "cartel " + nombre)) continue;
 
             String url = String.valueOf(evento.getOrDefault("url_inscripcion", "")).trim();
             if ((!url.startsWith("https://") && !url.startsWith("http://"))
@@ -505,6 +506,14 @@ public class Main {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    // Sustituye una imagen antigua solo cuando no es un cartel válido y la nueva sí lo es.
+    // Nunca degrada un cartel válido a un logotipo, avatar o placeholder.
+    static boolean debeReemplazarCartel(String actual, String candidato, String titulo) {
+        String contexto = "cartel " + (titulo == null ? "" : titulo);
+        return esImagenCartelValida(candidato, contexto)
+                && !esImagenCartelValida(actual, contexto);
     }
 
     static boolean esImagenCartelValida(String image, String contexto) {
@@ -1195,8 +1204,8 @@ public class Main {
             }
             // La misma URL identifica la misma ficha; completar el cartel si otra lectura lo aporta.
             Object imagenAnterior = anterior.get("imagen");
-            if ((imagenAnterior == null || String.valueOf(imagenAnterior).trim().isEmpty())
-                    && imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
+            String imagenAnteriorTexto = imagenAnterior instanceof String ? (String) imagenAnterior : null;
+            if (debeReemplazarCartel(imagenAnteriorTexto, imagen, titulo)) {
                 anterior.put("imagen", imagen);
             }
             if (fechaDetectada != null) {
@@ -1234,8 +1243,8 @@ public class Main {
                 eventoPrevio.put("lugar", municipio);
             }
             Object imagenAnterior = eventoPrevio.get("imagen");
-            if ((imagenAnterior == null || String.valueOf(imagenAnterior).trim().isEmpty())
-                    && imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {
+            String imagenAnteriorTexto = imagenAnterior instanceof String ? (String) imagenAnterior : null;
+            if (debeReemplazarCartel(imagenAnteriorTexto, imagen, titulo)) {
                 eventoPrevio.put("imagen", imagen);
             }
             return;

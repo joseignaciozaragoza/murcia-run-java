@@ -933,7 +933,7 @@
       }[event.category] || ['#edf0e9', '#dce4d8', '#405b46'];
       const style = `--poster-bg:${posterPalette[0]};--poster-bg-deep:${posterPalette[1]};--poster-ink:${posterPalette[2]}`;
       return `<div class="event-poster ${posterUrl ? 'has-poster' : ''}" style="${style}" role="img" aria-label="${posterUrl ? `Cartel de ${escapeHTML(event.name)}` : `Cartel no disponible para ${escapeHTML(event.name)}; icono de ${escapeHTML(info.label)}`}" >
-        ${posterUrl ? `<img class="event-poster-image" src="${escapeHTML(posterUrl)}" alt="Cartel de ${escapeHTML(event.name)}" loading="lazy" decoding="async" onerror="this.remove();this.parentElement.classList.remove('has-poster')">` : ''}
+        ${posterUrl ? `<img class="event-poster-image" src="${escapeHTML(posterUrl)}" alt="Cartel de ${escapeHTML(event.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.remove();this.parentElement.classList.remove('has-poster')">` : ''}
         <div class="poster-fallback">
           <span class="poster-watermark" aria-hidden="true">${info.icon}</span>
           <div class="poster-center"><span class="poster-wordmark">MURCIARUN</span><span class="poster-symbol" aria-hidden="true">${info.icon}</span><span class="poster-caption">Cartel no facilitado</span></div>
@@ -1071,9 +1071,19 @@
       const url = safeHttpUrl(value);
       if (!url) return '';
       const pathname = new URL(url).pathname.toLowerCase();
-      // El directorio /images/marcas/ contiene logotipos corporativos, no carteles de pruebas.
-      if (pathname.includes('/images/marcas/') || pathname.endsWith('/asuspuestos.png')) return '';
+      // Rechaza logos, iconos y placeholders conocidos, pero conserva URLs de carteles de eventos.
+      if (pathname.includes('/images/marcas/')
+          || pathname.endsWith('/asuspuestos.png')
+          || /(?:^|[\/_-])(logo|avatar|favicon|placeholder|sprite|icono)(?:[._\/-]|$)/i.test(pathname)
+          || /\.(svg|ico)$/i.test(pathname)) return '';
       return url;
+    }
+    function posterFromFirestoreData(data) {
+      for (const candidate of [data?.imagen, data?.cartel, data?.poster, data?.image, data?.cartelUrl]) {
+        const valid = safePosterUrl(candidate);
+        if (valid) return valid;
+      }
+      return '';
     }
 
     // Calendario mensual con selección de día y agenda lateral.
@@ -1261,7 +1271,7 @@
       return {
         id: String(document.id), name, date, city, category,
         description: String(data.descripcion || (label + ' en ' + city + '. Consulta la ficha de origen para confirmar horarios, recorridos y detalles.')),
-        url, sourceName, poster: safePosterUrl(data.imagen || data.cartel || data.poster || data.image || data.cartelUrl || ''),
+        url, sourceName, poster: posterFromFirestoreData(data),
         time: String(data.hora || data.horario || ''),
         activities: combined.includes('senderismo') ? ['senderismo'] : [],
         updatedAt: String(data.actualizado_el || '')
