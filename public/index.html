@@ -1072,10 +1072,9 @@
       if (!url) return '';
       const pathname = new URL(url).pathname.toLowerCase();
       // Rechaza logos, iconos y placeholders conocidos, pero conserva URLs de carteles de eventos.
-      const pathParts = pathname.split(/[\/_-]+/);
       if (pathname.includes('/images/marcas/')
           || pathname.endsWith('/asuspuestos.png')
-          || pathParts.some(part => ['logo', 'avatar', 'favicon', 'placeholder', 'sprite', 'icono'].includes(part))
+          || /(?:^|[\/_-])(logo|avatar|favicon|placeholder|sprite|icono)(?:[._\/-]|$)/i.test(pathname)
           || /\.(svg|ico)$/i.test(pathname)) return '';
       return url;
     }
