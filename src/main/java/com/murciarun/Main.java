@@ -269,55 +269,93 @@ public class Main {
     }
 
     private static void rastrearMaratonMurcia(LinkedHashMap mapaUnico, HashMap nombresVistos) {
-        final String portada = "https://www.maratonmurcia.com/";
+        // La portada publica la fecha conjunta de 42K y 21K.
+        LocalDate fechaPrincipal = leerFechaOficialMaraton("https://www.maratonmurcia.com/");
+        if (fechaPrincipal != null && !fechaPrincipal.isBefore(LocalDate.now(ZoneId.of("Europe/Madrid")))) {
+            registrarCarrera(mapaUnico, nombresVistos,
+                    "TotalEnergies Maratón Murcia Costa Cálida 42K",
+                    "https://www.maratonmurcia.com/recorrido-42k",
+                    "Maratón Murcia", "Murcia", fechaPrincipal, "Asfalto");
+            registrarCarrera(mapaUnico, nombresVistos,
+                    "TotalEnergies Media Maratón Murcia Costa Cálida 21K",
+                    "https://www.maratonmurcia.com/recorrido-21k",
+                    "Maratón Murcia", "Murcia", fechaPrincipal, "Asfalto");
+            System.out.println("MARATON_MURCIA_OK -> 42K + 21K | fecha=" + fechaPrincipal);
+        } else {
+            System.out.println("MARATON_MURCIA_FECHA_NO_DISPONIBLE -> 42K/21K");
+        }
+
+        // La 5K Popular y la Mini Maratón tienen su propia fecha y ficha oficial.
+        registrarDistanciaMaratonSiTieneFecha(mapaUnico, nombresVistos,
+                "https://www.maratonmurcia.com/recorrido-5k",
+                "5K Popular de Murcia",
+                "https://www.maratonmurcia.com/recorrido-5k");
+        registrarDistanciaMaratonSiTieneFecha(mapaUnico, nombresVistos,
+                "https://www.maratonmurcia.com/MINI-MARATON-MURCIA",
+                "Mini Maratón Murcia",
+                "https://www.maratonmurcia.com/MINI-MARATON-MURCIA");
+    }
+
+    private static void registrarDistanciaMaratonSiTieneFecha(LinkedHashMap mapaUnico,
+                                                                HashMap nombresVistos,
+                                                                String pagina,
+                                                                String titulo,
+                                                                String ficha) {
+        LocalDate fecha = leerFechaOficialMaraton(pagina);
+        if (fecha == null || fecha.isBefore(LocalDate.now(ZoneId.of("Europe/Madrid")))) {
+            System.out.println("MARATON_MURCIA_FECHA_NO_DISPONIBLE -> " + titulo);
+            return;
+        }
+        registrarCarrera(mapaUnico, nombresVistos, titulo, ficha,
+                "Maratón Murcia", "Murcia", fecha, "Asfalto");
+        System.out.println("MARATON_MURCIA_OK -> " + titulo + " | fecha=" + fecha);
+    }
+
+    private static LocalDate leerFechaOficialMaraton(String url) {
         try {
-            Document doc = Jsoup.connect(portada)
+            Document doc = Jsoup.connect(url)
                     .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
                     .timeout(15000)
                     .get();
             String texto = doc.body() == null ? "" : doc.body().text();
-            LocalDate fecha = extraerFechaMaratonMurcia(texto);
-            if (fecha == null) {
-                System.out.println("MARATON_MURCIA_FECHA_NO_DETECTADA -> " + portada
-                        + " | No se importan eventos con fecha inventada.");
-                return;
-            }
-            if (fecha.isBefore(LocalDate.now(ZoneId.of("Europe/Madrid")))) {
-                System.out.println("MARATON_MURCIA_FECHA_PASADA -> " + fecha
-                        + " | Se espera a que la organización publique la siguiente edición.");
-                return;
-            }
-
-            registrarCarrera(mapaUnico, nombresVistos,
-                    "TotalEnergies Maratón Murcia Costa Cálida 42K",
-                    "https://www.maratonmurcia.com/recorrido-42k",
-                    "Maratón Murcia", "Murcia", fecha, "Asfalto");
-            registrarCarrera(mapaUnico, nombresVistos,
-                    "TotalEnergies Media Maratón Murcia Costa Cálida 21K",
-                    "https://www.maratonmurcia.com/recorrido-21k",
-                    "Maratón Murcia", "Murcia", fecha, "Asfalto");
-
-            System.out.println("MARATON_MURCIA_OK -> 42K + 21K | fecha=" + fecha
-                    + " | fuente=" + portada);
+            return extraerFechaMaratonMurcia(texto);
         } catch (Exception e) {
-            // Una caída de esta web no debe interrumpir la sincronización del resto de agendas.
-            System.out.println("MARATON_MURCIA_ERROR -> " + e.getMessage());
+            System.out.println("MARATON_MURCIA_ERROR -> " + url + " | " + e.getMessage());
+            return null;
         }
     }
 
     static LocalDate extraerFechaMaratonMurcia(String texto) {
         if (texto == null || texto.trim().isEmpty()) return null;
-        Matcher matcher = Pattern.compile(
+        Matcher principal = Pattern.compile(
                 "(?i)42K\\s*[-–]\\s*21K\\s*(\\d{1,2})[-/]([a-z]{3,9})[-/](20\\d{2})")
                 .matcher(texto);
-        if (!matcher.find()) return null;
+        if (principal.find()) {
+            LocalDate fecha = crearFechaMaratonMurcia(principal.group(1), principal.group(2), principal.group(3));
+            if (fecha != null) return fecha;
+        }
+
+        // Formatos usados por las fichas 5K y Mini Maratón: "Sábado 6 de febrero de 2027"
+        // y "sábado día 06 de FEBRERO 2027".
+        Matcher ficha = Pattern.compile(
+                "(?i)(?:sabado|domingo)\\s+(?:dia\\s+)?(\\d{1,2})\\s+(?:de\\s+)?([a-z]{3,9})\\s+(?:de\\s+)?(20\\d{2})")
+                .matcher(texto);
+        if (ficha.find()) return crearFechaMaratonMurcia(ficha.group(1), ficha.group(2), ficha.group(3));
+
+        Matcher etiqueta = Pattern.compile(
+                "(?i)fecha y hora de salida\\s+(\\d{1,2})\\s+de\\s+([a-z]{3,9})\\s+de\\s+(20\\d{2})")
+                .matcher(texto);
+        if (etiqueta.find()) return crearFechaMaratonMurcia(etiqueta.group(1), etiqueta.group(2), etiqueta.group(3));
+        return null;
+    }
+
+    private static LocalDate crearFechaMaratonMurcia(String diaTexto, String mesTexto, String anioTexto) {
         try {
-            int dia = Integer.parseInt(matcher.group(1));
-            String mesTexto = normalizarTexto(matcher.group(2)).replace(" ", "");
-            Integer mes = (Integer) MESES.get(mesTexto);
+            int dia = Integer.parseInt(diaTexto);
+            String mesNormalizado = normalizarTexto(mesTexto).replace(" ", "");
+            Integer mes = (Integer) MESES.get(mesNormalizado);
             if (mes == null) return null;
-            int anio = Integer.parseInt(matcher.group(3));
-            return LocalDate.of(anio, mes, dia);
+            return LocalDate.of(Integer.parseInt(anioTexto), mes, dia);
         } catch (Exception fechaInvalida) {
             return null;
         }
