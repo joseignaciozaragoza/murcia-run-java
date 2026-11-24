@@ -263,6 +263,22 @@ public class Main {
         return new ArrayList(mapaUnico.values());
     }
 
+    // Carteles oficiales ya verificados en las fichas públicas de Alcanza Tu Meta.
+    // Se usan como respaldo exacto cuando el HTML no expone correctamente la imagen al scraper.
+    static String cartelConocidoPorEvento(String titulo) {
+        String nombre = normalizarTexto(titulo);
+        if (nombre.contains("carrera popular ayuntamiento fuente alamo") && nombre.contains("2026")) {
+            return "https://alcanzatumeta.es/uploads/Cartel/97feac9da4cd968f320d7c66347d5f05.jpeg";
+        }
+        if (nombre.contains("subida al castillo de lorca") && nombre.contains("2026")) {
+            return "https://alcanzatumeta.es/uploads/Cartel/d98893ce6ee522871d0bf31ad0ac1f58e85d084a8df046c5.jpg";
+        }
+        if (nombre.contains("carrera popular dia de la constitucion totana") && nombre.contains("2026")) {
+            return "https://alcanzatumeta.es/uploads/Cartel/c16ae79b1a971cc580714554232df1921ee7967d1f1a655e.jpg";
+        }
+        return null;
+    }
+
     // Segunda pasada exclusiva de carteles: cubre fichas que quedaron fuera del límite
     // de consultas inicial y eventos capturados desde tarjetas sin imagen incrustada.
     private static void completarCartelesFaltantes(LinkedHashMap mapaUnico) {
@@ -270,18 +286,30 @@ public class Main {
         int completadas = 0;
         for (Object obj : mapaUnico.values()) {
             HashMap evento = (HashMap) obj;
+            String fuente = String.valueOf(evento.get("fuente"));
+            if (!esFuenteAutorizada(fuente)) continue;
+
+            String nombre = String.valueOf(evento.get("nombre"));
+            String cartelVerificado = cartelConocidoPorEvento(nombre);
+            if (cartelVerificado != null) {
+                Object cartelActual = evento.get("imagen");
+                if (!cartelVerificado.equals(cartelActual)) {
+                    evento.put("imagen", cartelVerificado);
+                    completadas++;
+                    System.out.println("CARTEL_VERIFICADO -> " + nombre + " | " + cartelVerificado);
+                }
+                continue;
+            }
+
             Object imagenActual = evento.get("imagen");
             if (imagenActual instanceof String
                     && (((String) imagenActual).startsWith("https://")
                     || ((String) imagenActual).startsWith("http://"))) continue;
 
-            String fuente = String.valueOf(evento.get("fuente"));
-            if (!esFuenteAutorizada(fuente)) continue;
             String url = String.valueOf(evento.getOrDefault("url_inscripcion", "")).trim();
             if ((!url.startsWith("https://") && !url.startsWith("http://"))
                     || url.contains("#murciarun-")) continue;
 
-            String nombre = String.valueOf(evento.get("nombre"));
             consultadas++;
             String imagen = obtenerImagenDetalle(url, nombre);
             if (imagen != null && (imagen.startsWith("https://") || imagen.startsWith("http://"))) {

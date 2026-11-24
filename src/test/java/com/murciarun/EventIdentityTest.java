@@ -45,6 +45,17 @@ class EventIdentityTest {
     }
 
     @Test
+    void recuperaLosTresCartelesVerificadosDeLaCaptura() {
+        assertEquals("https://alcanzatumeta.es/uploads/Cartel/97feac9da4cd968f320d7c66347d5f05.jpeg",
+                Main.cartelConocidoPorEvento("XXIV Carrera Popular Ayuntamiento Fuente Álamo 2026"));
+        assertEquals("https://alcanzatumeta.es/uploads/Cartel/d98893ce6ee522871d0bf31ad0ac1f58e85d084a8df046c5.jpg",
+                Main.cartelConocidoPorEvento("40 Subida al Castillo de Lorca 2026"));
+        assertEquals("https://alcanzatumeta.es/uploads/Cartel/c16ae79b1a971cc580714554232df1921ee7967d1f1a655e.jpg",
+                Main.cartelConocidoPorEvento("Carrera Popular Día de la Constitución Totana 2026"));
+        assertNull(Main.cartelConocidoPorEvento("Carrera Popular Día de la Constitución Totana 2027"));
+    }
+
+    @Test
     void logotipoGenericoDelPortalNoSeAceptaComoCartel() {
         assertFalse(Main.esImagenCartelValida(
                 "https://www.alcanzatumeta.es/images/marcas/asuspuestos.png", ""));
