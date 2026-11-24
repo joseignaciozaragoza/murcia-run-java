@@ -259,8 +259,68 @@ public class Main {
                 new String[]{"/evento/", "/carrera/", "/prueba/", "/inscripcion/", "mtb", "btt", "ciclismo", "acuatlon", "triatlon", "duatlon"}, true);
         rastrearTarjetasPortal(mapaUnico, nombresVistos, "https://www.dorsal21.com/", "Dorsal21", "Asfalto");
 
+        // Fuente oficial de la TotalEnergies Maratón Murcia Costa Cálida.
+        // La fecha se lee de la portada cada día; se importan solo las distancias
+        // cuya fecha aparece expresamente publicada (42K y 21K).
+        rastrearMaratonMurcia(mapaUnico, nombresVistos);
+
         completarCartelesFaltantes(mapaUnico);
         return new ArrayList(mapaUnico.values());
+    }
+
+    private static void rastrearMaratonMurcia(LinkedHashMap mapaUnico, HashMap nombresVistos) {
+        final String portada = "https://www.maratonmurcia.com/";
+        try {
+            Document doc = Jsoup.connect(portada)
+                    .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                    .timeout(15000)
+                    .get();
+            String texto = doc.body() == null ? "" : doc.body().text();
+            LocalDate fecha = extraerFechaMaratonMurcia(texto);
+            if (fecha == null) {
+                System.out.println("MARATON_MURCIA_FECHA_NO_DETECTADA -> " + portada
+                        + " | No se importan eventos con fecha inventada.");
+                return;
+            }
+            if (fecha.isBefore(LocalDate.now(ZoneId.of("Europe/Madrid")))) {
+                System.out.println("MARATON_MURCIA_FECHA_PASADA -> " + fecha
+                        + " | Se espera a que la organización publique la siguiente edición.");
+                return;
+            }
+
+            registrarCarrera(mapaUnico, nombresVistos,
+                    "TotalEnergies Maratón Murcia Costa Cálida 42K",
+                    "https://www.maratonmurcia.com/recorrido-42k",
+                    "Maratón Murcia", "Murcia", fecha, "Asfalto");
+            registrarCarrera(mapaUnico, nombresVistos,
+                    "TotalEnergies Media Maratón Murcia Costa Cálida 21K",
+                    "https://www.maratonmurcia.com/recorrido-21k",
+                    "Maratón Murcia", "Murcia", fecha, "Asfalto");
+
+            System.out.println("MARATON_MURCIA_OK -> 42K + 21K | fecha=" + fecha
+                    + " | fuente=" + portada);
+        } catch (Exception e) {
+            // Una caída de esta web no debe interrumpir la sincronización del resto de agendas.
+            System.out.println("MARATON_MURCIA_ERROR -> " + e.getMessage());
+        }
+    }
+
+    static LocalDate extraerFechaMaratonMurcia(String texto) {
+        if (texto == null || texto.trim().isEmpty()) return null;
+        Matcher matcher = Pattern.compile(
+                "(?i)42K\\s*[-–]\\s*21K\\s*(\\d{1,2})[-/]([a-z]{3,9})[-/](20\\d{2})")
+                .matcher(texto);
+        if (!matcher.find()) return null;
+        try {
+            int dia = Integer.parseInt(matcher.group(1));
+            String mesTexto = normalizarTexto(matcher.group(2)).replace(" ", "");
+            Integer mes = (Integer) MESES.get(mesTexto);
+            if (mes == null) return null;
+            int anio = Integer.parseInt(matcher.group(3));
+            return LocalDate.of(anio, mes, dia);
+        } catch (Exception fechaInvalida) {
+            return null;
+        }
     }
 
     // Carteles oficiales ya verificados en las fichas públicas de Alcanza Tu Meta.
@@ -1440,7 +1500,8 @@ public class Main {
         return normalizada.equals("alcanza tu meta")
                 || normalizada.equals("asuspuestos")
                 || normalizada.equals("cruzando la meta")
-                || normalizada.equals("dorsal21");
+                || normalizada.equals("dorsal21")
+                || normalizada.equals("maraton murcia");
     }
 
     private static boolean esTituloValido(String titulo) {
