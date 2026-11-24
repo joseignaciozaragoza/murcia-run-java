@@ -1,4 +1,4 @@
-const CACHE = "murciarun-shell-v9";
+const CACHE = "murciarun-shell-v10";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest?v=20261122-1", "/icon.svg?v=20261117-3", "/assets/murciarun-icon.svg?v=20261117-3"];
 
 self.addEventListener("install", event => {
