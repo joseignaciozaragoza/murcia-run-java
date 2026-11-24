@@ -338,7 +338,7 @@ public class Main {
         // Formatos usados por las fichas 5K y Mini Maratón: "Sábado 6 de febrero de 2027"
         // y "sábado día 06 de FEBRERO 2027".
         Matcher ficha = Pattern.compile(
-                "(?i)(?:sabado|domingo)\\s+(?:dia\\s+)?(\\d{1,2})\\s+(?:de\\s+)?([a-z]{3,9})\\s+(?:de\\s+)?(20\\d{2})")
+                "(?i)(?:s[aá]bado|domingo)\\s+(?:dia\\s+)?(\\d{1,2})\\s+(?:de\\s+)?([a-záéíóú]{3,9})\\s+(?:de\\s+)?(20\\d{2})")
                 .matcher(texto);
         if (ficha.find()) return crearFechaMaratonMurcia(ficha.group(1), ficha.group(2), ficha.group(3));
 
