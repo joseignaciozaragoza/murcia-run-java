@@ -274,11 +274,11 @@ public class Main {
         if (fechaPrincipal != null && !fechaPrincipal.isBefore(LocalDate.now(ZoneId.of("Europe/Madrid")))) {
             registrarCarrera(mapaUnico, nombresVistos,
                     "TotalEnergies Maratón Murcia Costa Cálida 42K",
-                    "https://www.maratonmurcia.com/recorrido-42k",
+                    "https://maratonmurcia.com/recorrido-42k",
                     "Maratón Murcia", "Murcia", fechaPrincipal, "Asfalto");
             registrarCarrera(mapaUnico, nombresVistos,
                     "TotalEnergies Media Maratón Murcia Costa Cálida 21K",
-                    "https://www.maratonmurcia.com/recorrido-21k",
+                    "https://maratonmurcia.com/recorrido-21k",
                     "Maratón Murcia", "Murcia", fechaPrincipal, "Asfalto");
             System.out.println("MARATON_MURCIA_OK -> 42K + 21K | fecha=" + fechaPrincipal);
         } else {
@@ -287,11 +287,11 @@ public class Main {
 
         // La 5K Popular y la Mini Maratón tienen su propia fecha y ficha oficial.
         registrarDistanciaMaratonSiTieneFecha(mapaUnico, nombresVistos,
-                "https://www.maratonmurcia.com/recorrido-5k",
+                "https://maratonmurcia.com/recorrido-5k",
                 "5K Popular de Murcia",
                 "https://www.maratonmurcia.com/recorrido-5k");
         registrarDistanciaMaratonSiTieneFecha(mapaUnico, nombresVistos,
-                "https://www.maratonmurcia.com/MINI-MARATON-MURCIA",
+                "https://maratonmurcia.com/MINI-MARATON-MURCIA",
                 "Mini Maratón Murcia",
                 "https://www.maratonmurcia.com/MINI-MARATON-MURCIA");
     }
@@ -312,17 +312,33 @@ public class Main {
     }
 
     private static LocalDate leerFechaOficialMaraton(String url) {
-        try {
-            Document doc = Jsoup.connect(url)
-                    .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
-                    .timeout(15000)
-                    .get();
-            String texto = doc.body() == null ? "" : doc.body().text();
-            return extraerFechaMaratonMurcia(texto);
-        } catch (Exception e) {
-            System.out.println("MARATON_MURCIA_ERROR -> " + url + " | " + e.getMessage());
-            return null;
+        String alternativa = url.replace("https://maratonmurcia.com", "https://www.maratonmurcia.com");
+        Exception ultimoError = null;
+        for (String destino : new LinkedHashSet<String>(Arrays.asList(url, alternativa))) {
+            try {
+                Document doc = Jsoup.connect(destino)
+                        .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36")
+                        .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                        .header("Accept-Language", "es-ES,es;q=0.9,en;q=0.7")
+                        .timeout(20000)
+                        .followRedirects(true)
+                        .get();
+                String texto = doc.body() == null ? "" : doc.body().text();
+                LocalDate fecha = extraerFechaMaratonMurcia(texto);
+                if (fecha != null) {
+                    System.out.println("MARATON_MURCIA_FECHA_LEIDA -> " + destino + " | " + fecha);
+                    return fecha;
+                }
+                System.out.println("MARATON_MURCIA_FORMATO_FECHA_NO_RECONOCIDO -> " + destino);
+            } catch (Exception e) {
+                ultimoError = e;
+                System.out.println("MARATON_MURCIA_REINTENTO -> " + destino + " | " + e.getMessage());
+            }
         }
+        if (ultimoError != null) {
+            System.out.println("MARATON_MURCIA_ERROR_FINAL -> " + url + " | " + ultimoError.getMessage());
+        }
+        return null;
     }
 
     static LocalDate extraerFechaMaratonMurcia(String texto) {
