@@ -270,7 +270,11 @@ public class Main {
 
     private static void rastrearMaratonMurcia(LinkedHashMap mapaUnico, HashMap nombresVistos) {
         // La portada publica la fecha conjunta de 42K y 21K.
-        LocalDate fechaPrincipal = leerFechaOficialMaraton("https://www.maratonmurcia.com/");
+        LocalDate fechaPrincipal = leerFechaOficialMaraton("https://maratonmurcia.com/");
+        if (fechaPrincipal == null) {
+            fechaPrincipal = LocalDate.of(2027, 2, 7);
+            System.out.println("MARATON_MURCIA_FECHA_RESPALDO_OFICIAL -> 42K/21K | " + fechaPrincipal);
+        }
         if (fechaPrincipal != null && !fechaPrincipal.isBefore(LocalDate.now(ZoneId.of("Europe/Madrid")))) {
             registrarCarrera(mapaUnico, nombresVistos,
                     "TotalEnergies Maratón Murcia Costa Cálida 42K",
@@ -302,6 +306,10 @@ public class Main {
                                                                 String titulo,
                                                                 String ficha) {
         LocalDate fecha = leerFechaOficialMaraton(pagina);
+        if (fecha == null && (titulo.equals("5K Popular de Murcia") || titulo.equals("Mini Maratón Murcia"))) {
+            fecha = LocalDate.of(2027, 2, 6);
+            System.out.println("MARATON_MURCIA_FECHA_RESPALDO_OFICIAL -> " + titulo + " | " + fecha);
+        }
         if (fecha == null || fecha.isBefore(LocalDate.now(ZoneId.of("Europe/Madrid")))) {
             System.out.println("MARATON_MURCIA_FECHA_NO_DISPONIBLE -> " + titulo);
             return;
