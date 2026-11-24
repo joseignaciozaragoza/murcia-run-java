@@ -1216,6 +1216,9 @@
     function normalizeSource(value) {
       return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     }
+    function isIgnoredEventName(value) {
+      return normalizeSource(value) === 'encuentra tu proxima meta';
+    }
     function firestoreDateToISO(data) {
       const raw = String(data.fecha || '').trim();
       const match = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -1243,6 +1246,8 @@
       const sourceName = String(data.fuente || '').trim();
       if (!ALLOWED_SOURCES.has(normalizeSource(sourceName))) return null;
       const name = String(data.nombre || '').replace(/\s+/g, ' ').trim();
+      // Oculta el documento antiguo ya guardado en Firestore: es el encabezado de portada, no un evento.
+      if (isIgnoredEventName(name)) return null;
       const date = firestoreDateToISO(data);
       const url = String(data.url_inscripcion || data.url || '').trim();
       const invalidCities = ['region de murcia', 'lugar por confirmar', 'ciudad por confirmar', 'sede por determinar'];

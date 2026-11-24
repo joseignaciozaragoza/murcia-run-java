@@ -54,12 +54,12 @@ function extractFunction(name) {
   throw new Error('Función sin cierre: ' + name);
 }
 
-const names = ['safeHttpUrl', 'safePosterUrl', 'normalizeSource', 'eventNameKey', 'eventCityKey', 'deduplicateLoadedEvents'];
+const names = ['safeHttpUrl', 'safePosterUrl', 'normalizeSource', 'isIgnoredEventName', 'eventNameKey', 'eventCityKey', 'deduplicateLoadedEvents'];
 const source = names.map(extractFunction).join('\n') +
-  '\nmodule.exports = { deduplicateLoadedEvents, eventNameKey, safePosterUrl };';
+  '\nmodule.exports = { deduplicateLoadedEvents, eventNameKey, safePosterUrl, isIgnoredEventName };';
 const sandbox = { module: { exports: {} }, URL };
 vm.runInNewContext(source, sandbox, { filename: 'murciarun-dedup-functions.cjs' });
-const { deduplicateLoadedEvents, eventNameKey, safePosterUrl } = sandbox.module.exports;
+const { deduplicateLoadedEvents, eventNameKey, safePosterUrl, isIgnoredEventName } = sandbox.module.exports;
 
 function event(overrides = {}) {
   return {
@@ -75,6 +75,13 @@ function event(overrides = {}) {
     activities: [],
     ...overrides
   };
+}
+
+{
+  assert.equal(isIgnoredEventName('Encuentra tu próxima meta'), true,
+    'El encabezado comercial de Alcanza Tu Meta no debe mostrarse como competición');
+  assert.equal(isIgnoredEventName('40 Subida al Castillo de Lorca 2026'), false,
+    'Los eventos reales deben seguir visibles');
 }
 
 {
