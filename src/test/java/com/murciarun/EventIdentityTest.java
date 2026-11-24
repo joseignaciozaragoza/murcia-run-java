@@ -45,6 +45,12 @@ class EventIdentityTest {
     }
 
     @Test
+    void descartaElTitularDeLaPortadaDeAlcanzaTuMetaComoSiFueraUnEvento() {
+        assertTrue(Main.esTituloPocoDescriptivo("Encuentra tu próxima meta"));
+        assertFalse(Main.esTituloPocoDescriptivo("40 Subida al Castillo de Lorca 2026"));
+    }
+
+    @Test
     void recuperaLosTresCartelesVerificadosDeLaCaptura() {
         assertEquals("https://alcanzatumeta.es/uploads/Cartel/97feac9da4cd968f320d7c66347d5f05.jpeg",
                 Main.cartelConocidoPorEvento("XXIV Carrera Popular Ayuntamiento Fuente Álamo 2026"));
