@@ -102,6 +102,13 @@ class EventIdentityTest {
     }
 
     @Test
+    void fechaOficialDeMaratonMurciaSeDetectaDesdeLaPortada() {
+        assertEquals(LocalDate.of(2027, 2, 7),
+                Main.extraerFechaMaratonMurcia("42K - 21K07-FEB-2027 INSCRIPCIONES 2027"));
+        assertNull(Main.extraerFechaMaratonMurcia("42K - 21K fecha por confirmar"));
+    }
+
+    @Test
     void fechaNoInterpretableNoSeConvierteEnHoy() {
         assertNull(Main.parsearFecha("fecha pendiente de confirmar", LocalDate.of(2026, 11, 22)));
         assertNull(Main.parsearFecha(null, LocalDate.of(2026, 11, 22)));
