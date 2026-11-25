@@ -278,12 +278,12 @@ public class Main {
         if (fechaPrincipal != null && !fechaPrincipal.isBefore(LocalDate.now(ZoneId.of("Europe/Madrid")))) {
             registrarCarrera(mapaUnico, nombresVistos,
                     "TotalEnergies Maratón Murcia Costa Cálida 42K",
-                    "https://maratonmurcia.com/recorrido-42k",
-                    "Maratón Murcia", "Murcia", fechaPrincipal, "Asfalto");
+                    "https://inscripciones.chiplevante.com/es/evento/totalenergies-maraton-murcia-costa-calida-2027/#murciarun-42k",
+                    "ChipLevante", "Murcia", fechaPrincipal, "Asfalto");
             registrarCarrera(mapaUnico, nombresVistos,
                     "TotalEnergies Media Maratón Murcia Costa Cálida 21K",
-                    "https://maratonmurcia.com/recorrido-21k",
-                    "Maratón Murcia", "Murcia", fechaPrincipal, "Asfalto");
+                    "https://inscripciones.chiplevante.com/es/evento/totalenergies-maraton-murcia-costa-calida-2027/#murciarun-21k",
+                    "ChipLevante", "Murcia", fechaPrincipal, "Asfalto");
             System.out.println("MARATON_MURCIA_OK -> 42K + 21K | fecha=" + fechaPrincipal);
         } else {
             System.out.println("MARATON_MURCIA_FECHA_NO_DISPONIBLE -> 42K/21K");
@@ -293,7 +293,7 @@ public class Main {
         registrarDistanciaMaratonSiTieneFecha(mapaUnico, nombresVistos,
                 "https://maratonmurcia.com/recorrido-5k",
                 "5K Popular de Murcia",
-                "https://www.maratonmurcia.com/recorrido-5k");
+                "https://inscripciones.chiplevante.com/es/evento/5k-popular-murcia-2027/inscripcion/selecciona-tarifa");
         registrarDistanciaMaratonSiTieneFecha(mapaUnico, nombresVistos,
                 "https://maratonmurcia.com/MINI-MARATON-MURCIA",
                 "Mini Maratón Murcia",
@@ -314,8 +314,9 @@ public class Main {
             System.out.println("MARATON_MURCIA_FECHA_NO_DISPONIBLE -> " + titulo);
             return;
         }
+        String fuente = titulo.equals("Mini Maratón Murcia") ? "Maratón Murcia" : "ChipLevante";
         registrarCarrera(mapaUnico, nombresVistos, titulo, ficha,
-                "Maratón Murcia", "Murcia", fecha, "Asfalto");
+                fuente, "Murcia", fecha, "Asfalto");
         System.out.println("MARATON_MURCIA_OK -> " + titulo + " | fecha=" + fecha);
     }
 
@@ -1566,7 +1567,9 @@ public class Main {
         return normalizada.equals("alcanza tu meta")
                 || normalizada.equals("asuspuestos")
                 || normalizada.equals("cruzando la meta")
-                || normalizada.equals("dorsal21");
+                || normalizada.equals("dorsal21")
+                || normalizada.equals("chiplevante")
+                || normalizada.equals("maraton murcia");
     }
 
     private static boolean esTituloValido(String titulo) {
