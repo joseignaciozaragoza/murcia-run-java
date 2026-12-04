@@ -1201,57 +1201,42 @@
       const posterValue = String(data.get('eventPoster') || '').trim();
       if (posterValue && !safeHttpUrl(posterValue)) { showToast('El enlace del cartel debe comenzar por http:// o https://'); $('#eventPoster').focus(); return; }
 
-      const proposal = {
-        name: String(data.get('eventName')).trim(),
-        date: String(data.get('eventDate')),
-        city: String(data.get('eventCity')).trim(),
-        category: String(data.get('eventCategory')),
-        email: String(data.get('contactEmail')).trim(),
-        description: String(data.get('eventDescription')).trim(),
-        url: urlValue,
-        poster: posterValue,
-        createdAt: new Date().toISOString()
-      };
-      const categoryLabel = categoryInfo(proposal.category).label;
-      const lines = [
-        'Nueva propuesta de evento para MurciaRun',
-        '',
-        'Evento: ' + proposal.name,
-        'Fecha: ' + proposal.date,
-        'Localidad: ' + proposal.city,
-        'Disciplina: ' + categoryLabel,
-        'Email de contacto: ' + proposal.email,
-        '',
-        'Descripción:',
-        proposal.description,
-        '',
-        'Enlace de información/inscripción: ' + (proposal.url || 'No indicado'),
-        'Cartel: ' + (proposal.poster || 'No indicado'),
-        '',
-        'Fecha de envío: ' + proposal.createdAt
-      ];
-      const mailButton = form.querySelector('button[type="submit"]');
-      const originalButtonHTML = mailButton.innerHTML;
-      mailButton.disabled = true;
-      mailButton.textContent = 'Enviando…';
+      const mailData = new FormData();
+      mailData.append('Evento', String(data.get('eventName')).trim());
+      mailData.append('Fecha', String(data.get('eventDate')));
+      mailData.append('Localidad', String(data.get('eventCity')).trim());
+      mailData.append('Disciplina', categoryInfo(String(data.get('eventCategory'))).label);
+      mailData.append('Email de contacto', String(data.get('contactEmail')).trim());
+      mailData.append('Descripción', String(data.get('eventDescription')).trim());
+      mailData.append('Enlace de información/inscripción', urlValue || 'No indicado');
+      mailData.append('Cartel', posterValue || 'No indicado');
+      mailData.append('_subject', 'Nueva propuesta MurciaRun: ' + String(data.get('eventName')).trim());
+      mailData.append('_replyto', String(data.get('contactEmail')).trim());
+      mailData.append('_template', 'table');
+      mailData.append('_honey', '');
+
+      const submitButton = form.querySelector('button[type="submit"]');
+      const originalButtonHTML = submitButton.innerHTML;
+      submitButton.disabled = true;
+      submitButton.textContent = 'Enviando…';
       try {
-        await addDoc(collection(getFirestore(initializeApp(firebaseConfig)), 'mail'), {
-          to: 'printcostpro2@gmail.com',
-          message: {
-            from: 'MurciaRun <printcostpro2@gmail.com>',
-            replyTo: proposal.email,
-            subject: 'Nueva propuesta MurciaRun: ' + proposal.name,
-            text: lines.join('\n')
-          }
+        const response = await fetch('https://formsubmit.co/ajax/printcostpro2@gmail.com', {
+          method: 'POST',
+          headers: { 'Accept': 'application/json' },
+          body: mailData
         });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'El servicio de correo no ha aceptado la propuesta.');
+        }
         form.reset();
         showToast('¡Propuesta enviada! Gracias por colaborar con MurciaRun.');
       } catch (error) {
         console.error('No se pudo enviar la propuesta por correo:', error);
-        showToast('No se pudo enviar la propuesta. Inténtalo de nuevo más tarde.');
+        showToast('No se pudo enviar. Comprueba la conexión e inténtalo de nuevo.');
       } finally {
-        mailButton.disabled = false;
-        mailButton.innerHTML = originalButtonHTML;
+        submitButton.disabled = false;
+        submitButton.innerHTML = originalButtonHTML;
       }
     });
 
