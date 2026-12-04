@@ -779,7 +779,7 @@
 
       <!-- VISTA PROPONER EVENTO -->
       <section class="view" id="view-submit" aria-labelledby="submitTitle">
-        <div class="page-intro"><div><p class="section-kicker">La comunidad suma</p><h1 class="page-title" id="submitTitle">Propón un evento</h1><p>¿Organizas una competición o conoces una que debería aparecer? Envíanos sus datos.</p></div><span class="demo-label">Propuesta local · sin envío</span></div>
+        <div class="page-intro"><div><p class="section-kicker">La comunidad suma</p><h1 class="page-title" id="submitTitle">Propón un evento</h1><p>¿Organizas una competición o conoces una que debería aparecer? Envíanos sus datos.</p></div><span class="demo-label">Envío directo por correo electrónico</span></div>
         <div class="form-layout">
           <div class="form-card">
             <h2>Datos de la competición</h2><p class="form-subtitle">Los campos marcados son obligatorios.</p>
@@ -794,7 +794,7 @@
                 <div class="form-field"><label for="eventUrl">Enlace de inscripción o información (opcional)</label><input id="eventUrl" name="eventUrl" type="url" placeholder="https://"></div>
                 <div class="form-field"><label for="eventPoster">Enlace al cartel (opcional)</label><input id="eventPoster" name="eventPoster" type="url" placeholder="https://…/cartel.jpg"></div>
               </div>
-              <div class="form-actions"><span class="form-hint">Prototipo: la propuesta se guarda únicamente en este navegador. No se envía a un servidor.</span><button class="button-primary" type="submit">Enviar propuesta <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button></div>
+              <div class="form-actions"><span class="form-hint">Al enviar, la propuesta se remitirá por correo electrónico al equipo de MurciaRun para su revisión.</span><button class="button-primary" type="submit">Enviar propuesta <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button></div>
             </form>
           </div>
           <aside class="form-aside"><div class="aside-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></div><h3>El deporte lo hacemos entre todos.</h3><p>MurciaRun quiere reunir en un solo lugar las pruebas deportivas de la Región. Tu aportación ayuda a que más deportistas encuentren su próximo reto.</p><div class="aside-divider"></div><div class="aside-list"><span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 12 4 4L19 6"/></svg> Incluye datos correctos y actualizados.</span><span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 12 4 4L19 6"/></svg> Añade un enlace oficial si está disponible.</span><span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 12 4 4L19 6"/></svg> Las propuestas deberán verificarse antes de publicarse.</span></div></aside>
@@ -818,7 +818,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getFirestore, collection, getDocs, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getFirestore, collection, getDocs, doc, getDoc, addDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
     'use strict';
 
     // La fuente de datos única es Firestore, actualizado cada día desde GitHub Actions.
@@ -1189,8 +1189,9 @@
     $('#calendarNext').addEventListener('click', () => { state.calendarDate = new Date(state.calendarDate.getFullYear(), state.calendarDate.getMonth()+1, 1); state.selectedDay = null; renderCalendar(); });
     $('#calendarToday').addEventListener('click', () => { const today = new Date(); state.calendarDate = new Date(today.getFullYear(), today.getMonth(), 1); state.selectedDay = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`; renderCalendar(); });
 
-    // El formulario valida los campos y guarda propuestas pendientes solo en el dispositivo.
-    $('#eventForm').addEventListener('submit', event => {
+    // Envía las propuestas por correo mediante la extensión Trigger Email de Firebase.
+    // No se guardan propuestas en localStorage ni se conservan copias en el dispositivo.
+    $('#eventForm').addEventListener('submit', async event => {
       event.preventDefault();
       const form = event.currentTarget;
       if (!form.reportValidity()) return;
@@ -1199,8 +1200,8 @@
       if (urlValue && !safeHttpUrl(urlValue)) { showToast('Introduce un enlace válido que comience por http:// o https://'); $('#eventUrl').focus(); return; }
       const posterValue = String(data.get('eventPoster') || '').trim();
       if (posterValue && !safeHttpUrl(posterValue)) { showToast('El enlace del cartel debe comenzar por http:// o https://'); $('#eventPoster').focus(); return; }
+
       const proposal = {
-        id: `proposal-${Date.now()}`,
         name: String(data.get('eventName')).trim(),
         date: String(data.get('eventDate')),
         city: String(data.get('eventCity')).trim(),
@@ -1208,20 +1209,51 @@
         email: String(data.get('contactEmail')).trim(),
         description: String(data.get('eventDescription')).trim(),
         url: urlValue,
-        poster: String(data.get('eventPoster') || '').trim(),
-        createdAt: new Date().toISOString(),
-        status: 'pendiente'
+        poster: posterValue,
+        createdAt: new Date().toISOString()
       };
-      const proposals = loadStoredArray(STORAGE_KEYS.proposals);
-      proposals.push(proposal);
-      if (saveStored(STORAGE_KEYS.proposals, proposals)) {
+      const categoryLabel = categoryInfo(proposal.category).label;
+      const lines = [
+        'Nueva propuesta de evento para MurciaRun',
+        '',
+        'Evento: ' + proposal.name,
+        'Fecha: ' + proposal.date,
+        'Localidad: ' + proposal.city,
+        'Disciplina: ' + categoryLabel,
+        'Email de contacto: ' + proposal.email,
+        '',
+        'Descripción:',
+        proposal.description,
+        '',
+        'Enlace de información/inscripción: ' + (proposal.url || 'No indicado'),
+        'Cartel: ' + (proposal.poster || 'No indicado'),
+        '',
+        'Fecha de envío: ' + proposal.createdAt
+      ];
+      const mailButton = form.querySelector('button[type="submit"]');
+      const originalButtonHTML = mailButton.innerHTML;
+      mailButton.disabled = true;
+      mailButton.textContent = 'Enviando…';
+      try {
+        await addDoc(collection(getFirestore(initializeApp(firebaseConfig)), 'mail'), {
+          to: 'printcostpro2@gmail.com',
+          message: {
+            from: 'MurciaRun <printcostpro2@gmail.com>',
+            replyTo: proposal.email,
+            subject: 'Nueva propuesta MurciaRun: ' + proposal.name,
+            text: lines.join('\n')
+          }
+        });
         form.reset();
-        showToast('Propuesta guardada en este dispositivo. ¡Gracias!');
-      } else {
-        showToast('No se pudo guardar. Revisa el almacenamiento del navegador.');
+        showToast('¡Propuesta enviada! Gracias por colaborar con MurciaRun.');
+      } catch (error) {
+        console.error('No se pudo enviar la propuesta por correo:', error);
+        showToast('No se pudo enviar la propuesta. Inténtalo de nuevo más tarde.');
+      } finally {
+        mailButton.disabled = false;
+        mailButton.innerHTML = originalButtonHTML;
       }
     });
-
 
     function normalizeSource(value) {
       return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
