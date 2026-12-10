@@ -98,6 +98,8 @@ assert.match(html, /referrerpolicy="no-referrer"/, 'Las imágenes deben evitar b
     'La carrera de Vera no pertenece a la Región de Murcia');
   assert.equal(isKnownOutsideRegionEvent('Carrera y Marcha de Navidad San Miguel de Salinas 2026'), true,
     'La prueba de San Miguel de Salinas no pertenece a la Región de Murcia');
+  assert.equal(isKnownOutsideRegionEvent('12ª San Silvestre Pilareña 2026'), true,
+    'La San Silvestre Pilareña se celebra en Pilar de la Horadada, fuera de Murcia');
   assert.equal(isKnownOutsideRegionEvent('Carrera Popular de Navidad Subida al Castillo de Águilas 2026'), false,
     'Una carrera de Águilas sí debe mantenerse');
 }
