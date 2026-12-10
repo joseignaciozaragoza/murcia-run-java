@@ -54,12 +54,12 @@ function extractFunction(name) {
   throw new Error('Función sin cierre: ' + name);
 }
 
-const names = ['safeHttpUrl', 'safePosterUrl', 'posterFromFirestoreData', 'normalizeSource', 'isIgnoredEventName', 'eventNameKey', 'eventCityKey', 'deduplicateLoadedEvents'];
+const names = ['safeHttpUrl', 'safePosterUrl', 'posterFromFirestoreData', 'normalizeSource', 'isKnownOutsideRegionEvent', 'isIgnoredEventName', 'classifyDiscipline', 'firestoreCategory', 'eventNameKey', 'eventCityKey', 'deduplicateLoadedEvents'];
 const source = names.map(extractFunction).join('\n') +
-  '\nmodule.exports = { deduplicateLoadedEvents, eventNameKey, safePosterUrl, posterFromFirestoreData, isIgnoredEventName };';
+  '\nmodule.exports = { deduplicateLoadedEvents, eventNameKey, safePosterUrl, posterFromFirestoreData, isKnownOutsideRegionEvent, isIgnoredEventName, firestoreCategory };';
 const sandbox = { module: { exports: {} }, URL };
 vm.runInNewContext(source, sandbox, { filename: 'murciarun-dedup-functions.cjs' });
-const { deduplicateLoadedEvents, eventNameKey, safePosterUrl, posterFromFirestoreData, isIgnoredEventName } = sandbox.module.exports;
+const { deduplicateLoadedEvents, eventNameKey, safePosterUrl, posterFromFirestoreData, isKnownOutsideRegionEvent, isIgnoredEventName, firestoreCategory } = sandbox.module.exports;
 
 function event(overrides = {}) {
   return {
@@ -94,6 +94,36 @@ assert.match(html, /referrerpolicy="no-referrer"/, 'Las imágenes deben evitar b
     'El encabezado comercial de Alcanza Tu Meta no debe mostrarse como competición');
   assert.equal(isIgnoredEventName('40 Subida al Castillo de Lorca 2026'), false,
     'Los eventos reales deben seguir visibles');
+  assert.equal(isKnownOutsideRegionEvent('XIII Carrera de Navidad Vera 2026'), true,
+    'La carrera de Vera no pertenece a la Región de Murcia');
+  assert.equal(isKnownOutsideRegionEvent('Carrera y Marcha de Navidad San Miguel de Salinas 2026'), true,
+    'La prueba de San Miguel de Salinas no pertenece a la Región de Murcia');
+  assert.equal(isKnownOutsideRegionEvent('Carrera Popular de Navidad Subida al Castillo de Águilas 2026'), false,
+    'Una carrera de Águilas sí debe mantenerse');
+}
+
+
+{
+  assert.equal(firestoreCategory({
+    nombre: 'XXXVII Media Maratón Ciudad de Cieza y XVII 11.3K Solidarios 2026',
+    modalidad: 'Triatlón'
+  }), 'running', 'El título de una media maratón debe corregir la modalidad antigua incorrecta');
+  assert.equal(firestoreCategory({
+    nombre: 'Carrera Popular de Navidad Subida al Castillo de Águilas 2026',
+    modalidad: 'Triatlón'
+  }), 'running', 'Una carrera popular no debe aparecer en Triatlón');
+  assert.equal(firestoreCategory({
+    nombre: 'Gran Premio de Campo a Través Villa de Dolores',
+    modalidad: 'Triatlón'
+  }), 'cross', 'Campo a través debe conservar su disciplina propia');
+  assert.equal(firestoreCategory({
+    nombre: 'XXXIII Duatlón Carnavales de Águilas 2027',
+    modalidad: 'Asfalto'
+  }), 'duathlon', 'Un duatlón explícito debe clasificarse como duatlón');
+  assert.equal(firestoreCategory({
+    nombre: 'Triatlón Sprint de Águilas 2027',
+    modalidad: 'Asfalto'
+  }), 'triathlon', 'Un triatlón explícito debe clasificarse como triatlón');
 }
 
 {
