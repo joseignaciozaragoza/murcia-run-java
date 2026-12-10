@@ -1376,7 +1376,7 @@
         const cityKey = eventCityKey(event.city);
         const cityIsKnown = cityKey && cityKey !== 'region de murcia' && cityKey !== 'lugar por confirmar';
         const sourceUrl = eventUrlKey(event);
-        const sourceIdentity = sourceUrl
+        const sourceIdentity = sourceUrl && cityIsKnown
           ? [eventNameKey(event.name), event.date, sourceUrl].join('|')
           : '';
         // Si el mismo enlace oficial y prueba se importó con dos localidades distintas,
