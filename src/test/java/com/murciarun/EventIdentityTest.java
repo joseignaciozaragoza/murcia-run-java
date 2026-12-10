@@ -175,4 +175,33 @@ class EventIdentityTest {
         assertNotEquals(Main.construirIdDocumentoEvento("", url),
                         Main.construirIdDocumentoEvento("", "https://ejemplo.test/evento/456"));
     }
+
+    @Test
+    void natacionSeDetectaYTravesiaSinNadoNoEsNatacion() {
+        assertEquals("Natación", Main.detectarModalidad("XXXIII Travesía a Nado al Puerto de Cartagena", "Asfalto"));
+        assertEquals("Natación", Main.detectarModalidad("Campeonato Regional de Natación", "Asfalto"));
+        assertEquals("Asfalto", Main.detectarModalidad("Travesía Sierra Espuña", "Asfalto"));
+    }
+
+    @Test
+    void laDescripcionNoCambiaLaDisciplinaDeUnaCarrera() {
+        assertEquals("Asfalto", Main.detectarModalidad("Media Maratón Ciudad de Murcia",
+                "Patrocina CrossFit Lorca. Salida por la carretera de Alicante", "Asfalto"));
+        assertEquals("Triatlón", Main.detectarModalidad("Prueba de Verano",
+                "Triatlón sprint en la playa", "Asfalto"));
+    }
+
+    @Test
+    void carreteraYCrossNoCambianCarrerasAPie() {
+        assertEquals("Asfalto", Main.detectarModalidad("10K por carretera Ciudad de Murcia", "Asfalto"));
+        assertEquals("Ciclismo de carretera", Main.detectarModalidad("Ciclocross Alhama", "Asfalto"));
+        assertEquals("Triatlón", Main.detectarModalidad("Triatlón Cross Águilas", "Asfalto"));
+    }
+
+    @Test
+    void carteloConLogoComoSubcadenaNoSeDescarta() {
+        assertTrue(Main.esImagenCartelValida(
+                "https://ejemplo.es/uploads/Cartel/catalogo-carrera.jpg", "cartel Carrera del Catálogo"));
+        assertFalse(Main.esImagenCartelValida("https://ejemplo.es/assets/logo-evento.png", ""));
+    }
 }

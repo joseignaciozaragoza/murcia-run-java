@@ -1,3 +1,10 @@
+## 2026-12-10 · Carteles y clasificación de disciplinas
+
+- App: nueva categoría Natación; la disciplina se decide por modalidad y nombre (palabras completas), la descripción solo cuenta para triatlón, duatlón, acuatlón, natación y trail; "carretera" ya no implica ciclismo; "ciclocross" pasa a ciclismo.
+- App: los carteles `http://` se convierten a `https://` (el WebView de Android bloquea contenido mixto); se leen también `cartel_url`, `imagen_url`, `image_url` y `og_image`; un cartel que no carga deja aviso en consola.
+- Scraper: `detectarModalidad` clasifica por título y usa el texto de la tarjeta solo para acuatlón, triatlón, duatlón y natación; "travesía" sin "a nado" ya no es Natación; `esImagenCartelValida` busca logo/avatar/etc. por palabras completas solo en la ruta de la imagen.
+- Pendiente: los eventos ya guardados en Firestore conservan su `modalidad` anterior hasta que el scraper los vuelva a escribir.
+
 # MurciaRun — Cambios del proyecto
 
 ## Aplicación web

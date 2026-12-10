@@ -847,7 +847,8 @@
       crossfit:  { label: 'CrossFit', icon: '🏋️', color: '#faeaf0' },
       aquathlon: { label: 'Acuatlón', icon: '🏊', color: '#e5f1f8' },
       road_cycling: { label: 'Ciclismo de carretera', icon: '🚴', color: '#f8eee3' },
-      mtb: { label: 'MTB', icon: '🚵', color: '#e9f1e5' }
+      mtb: { label: 'MTB', icon: '🚵', color: '#e9f1e5' },
+      swimming: { label: 'Natación', icon: '🏊', color: '#e3f0f7' }
     };
 
     const STORAGE_KEYS = { favorites: 'murciarun_favorites_v1', proposals: 'murciarun_proposals_v1' };
@@ -929,11 +930,12 @@
         senderismo: ['#edf0e6', '#dbe5d2', '#476446'],
         aquathlon: ['#e5f1f8', '#cce4ef', '#315b73'],
         road_cycling: ['#f5eee3', '#e8dcc7', '#76583d'],
-        mtb: ['#e9f1e5', '#d3e1cd', '#476344']
+        mtb: ['#e9f1e5', '#d3e1cd', '#476344'],
+        swimming: ['#e3f0f7', '#c8e2ef', '#2f5a72']
       }[event.category] || ['#edf0e9', '#dce4d8', '#405b46'];
       const style = `--poster-bg:${posterPalette[0]};--poster-bg-deep:${posterPalette[1]};--poster-ink:${posterPalette[2]}`;
       return `<div class="event-poster ${posterUrl ? 'has-poster' : ''}" style="${style}" role="img" aria-label="${posterUrl ? `Cartel de ${escapeHTML(event.name)}` : `Cartel no disponible para ${escapeHTML(event.name)}; icono de ${escapeHTML(info.label)}`}" >
-        ${posterUrl ? `<img class="event-poster-image" src="${escapeHTML(posterUrl)}" alt="Cartel de ${escapeHTML(event.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.remove();this.parentElement.classList.remove('has-poster')">` : ''}
+        ${posterUrl ? `<img class="event-poster-image" src="${escapeHTML(posterUrl)}" alt="Cartel de ${escapeHTML(event.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;console.warn('Cartel no cargado:',this.src);this.remove();this.parentElement.classList.remove('has-poster')">` : ''}
         <div class="poster-fallback">
           <span class="poster-watermark" aria-hidden="true">${info.icon}</span>
           <div class="poster-center"><span class="poster-wordmark">MURCIARUN</span><span class="poster-symbol" aria-hidden="true">${info.icon}</span><span class="poster-caption">Cartel no facilitado</span></div>
@@ -1068,8 +1070,10 @@
       catch { return ''; }
     }
     function safePosterUrl(value) {
-      const url = safeHttpUrl(value);
+      let url = safeHttpUrl(value);
       if (!url) return '';
+      // El WebView de Android (https://localhost) bloquea imágenes http: se intenta https.
+      url = url.replace(/^http:\/\//i, 'https://');
       const pathname = new URL(url).pathname.toLowerCase();
       // Rechaza logos, iconos y placeholders conocidos, pero conserva URLs de carteles de eventos.
       if (pathname.includes('/images/marcas/')
@@ -1079,7 +1083,7 @@
       return url;
     }
     function posterFromFirestoreData(data) {
-      for (const candidate of [data?.imagen, data?.cartel, data?.poster, data?.image, data?.cartelUrl]) {
+      for (const candidate of [data?.imagen, data?.cartel, data?.poster, data?.image, data?.cartelUrl, data?.cartel_url, data?.imagen_url, data?.image_url, data?.og_image]) {
         const valid = safePosterUrl(candidate);
         if (valid) return valid;
       }
@@ -1254,19 +1258,35 @@
       if (Number.isFinite(ordinal) && ordinal > 10000 && ordinal < 100000) return new Date(ordinal * 86400000).toISOString().slice(0, 10);
       return '';
     }
+    // Clasificación por palabras completas. Usa modalidad y nombre; la descripción solo se
+    // consulta como último recurso y para disciplinas inequívocas (así un patrocinador como
+    // "CrossFit Lorca" no cambia la disciplina de una media maratón).
+    function classifyDiscipline(text, strictOnly) {
+      const rules = [
+        ['aquathlon', /\b(acuatlon|aquathlon|aquatlon)\b/],
+        ['triathlon', /\b(triatlon|triathlon)\b/],
+        ['duathlon', /\b(duatlon|duathlon)\b/],
+        ['swimming', /\b(natacion|swimrun|aguas abiertas|travesia a nado|travesia nado|a nado)\b/],
+        ['crossfit', /\b(crossfit|crosstraining|throwdown|wod)\b/],
+        ['hyrox', /\bhyrox\b/],
+        ['mtb', /\b(mtb|btt|xcm|xco|mountain bike)\b/],
+        ['road_cycling', /\b(ciclismo|ciclista|ciclistas|cicloturista|cicloturistas|ciclocross|ciclosportiva|criterium|gran fondo)\b/],
+        ['trail', /\b(trail|cxm|kilometro vertical|kv)\b|\b(carrera|cursa|subida|ultra|maraton) (de |por )?(la )?montana\b/],
+        ['senderismo', /\b(senderismo|ruta senderista|marcha senderista|caminata)\b/],
+        ['cross', /\b(campo a traves|cross country|cross)\b/]
+      ];
+      const allowed = strictOnly ? new Set(['aquathlon', 'triathlon', 'duathlon', 'swimming', 'trail']) : null;
+      for (const [key, regex] of rules) {
+        if (allowed && !allowed.has(key)) continue;
+        if (regex.test(text)) return key;
+      }
+      return '';
+    }
     function firestoreCategory(data) {
-      const value = normalizeSource([data.modalidad, data.nombre, data.descripcion].join(' '));
-      if (value.includes('acuatlon')) return 'aquathlon';
-      if (value.includes('triatlon')) return 'triathlon';
-      if (value.includes('duatlon')) return 'duathlon';
-      if (value.includes('crossfit') || value.includes('crosstraining') || value.includes('throwdown') || value.includes('wod')) return 'crossfit';
-      if (value.includes('hyrox')) return 'hyrox';
-      if (value.includes('mtb') || value.includes('btt') || value.includes('xcm') || value.includes('xco') || value.includes('mountain bike')) return 'mtb';
-      if (value.includes('ciclismo') || value.includes('ciclista') || value.includes('carretera') || value.includes('cicloturista') || value.includes('criterium')) return 'road_cycling';
-      if (value.includes('trail') || value.includes('montana') || value.includes('cxm') || value.includes('carrera por montana')) return 'trail';
-      if (value.includes('senderismo') || value.includes('ruta senderista') || value.includes('caminata')) return 'senderismo';
-      if (value.includes('campo a traves') || value.includes('cross country') || value.includes('cross')) return 'cross';
-      return 'running';
+      const primary = normalizeSource([data.modalidad, data.nombre].join(' '));
+      return classifyDiscipline(primary, false)
+        || classifyDiscipline(normalizeSource(data.descripcion || ''), true)
+        || 'running';
     }
     function mapFirestoreEvent(document) {
       const data = document.data() || {};
