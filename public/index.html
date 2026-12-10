@@ -1260,7 +1260,7 @@
         '12a san silvestre pilarena 2026',
         'xii carrera del pavo y papa noel'
       ]);
-      return knownOutside.has(name);
+      return knownOutside.has(name) || (name.includes('san silvestre pilarena') && name.includes('2026'));
     }
     function isIgnoredEventName(value) {
       const name = normalizeSource(value);
