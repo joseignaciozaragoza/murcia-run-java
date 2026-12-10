@@ -187,8 +187,27 @@ class EventIdentityTest {
     void laDescripcionNoCambiaLaDisciplinaDeUnaCarrera() {
         assertEquals("Asfalto", Main.detectarModalidad("Media Maratón Ciudad de Murcia",
                 "Patrocina CrossFit Lorca. Salida por la carretera de Alicante", "Asfalto"));
-        assertEquals("Triatlón", Main.detectarModalidad("Prueba de Verano",
-                "Triatlón sprint en la playa", "Asfalto"));
+        assertEquals("Asfalto", Main.detectarModalidad("Prueba de Verano",
+                "Triatlón sprint en la playa de una ficha compartida", "Asfalto"));
+        assertEquals("Triatlón", Main.detectarModalidad("Triatlón Sprint en la Playa",
+                "Carrera Popular de Navidad en la misma página", "Asfalto"));
+    }
+
+
+    @Test
+    void unaTarjetaConVariasLocalidadesNoAsignaLaPrimeraPorAzar() {
+        assertEquals("Cieza", Main.detectarMunicipioUnicoEnTexto("Localidad: Cieza, Murcia"));
+        assertEquals("Región de Murcia", Main.detectarMunicipioUnicoEnTexto(
+                "Carrera en Cieza y prueba distinta en Lorca"));
+    }
+
+    @Test
+    void omiteEventosConocidosDeFueraDeLaRegionDeMurcia() {
+        assertTrue(Main.esEventoConocidoFueraDeMurcia("XIII Carrera de Navidad Vera 2026"));
+        assertTrue(Main.esEventoConocidoFueraDeMurcia("I Carrera Popular San Jeromín de Benferri 2026"));
+        assertTrue(Main.esEventoConocidoFueraDeMurcia("12ª San Silvestre Pilareña 2026"));
+        assertFalse(Main.esEventoConocidoFueraDeMurcia(
+                "Carrera Popular de Navidad Subida al Castillo de Águilas 2026"));
     }
 
     @Test

@@ -1247,8 +1247,24 @@
     function normalizeSource(value) {
       return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     }
+    // Eventos que el recolector antiguo llegó a guardar con una localidad murciana incorrecta.
+    // Sus fichas oficiales los sitúan fuera de la Región de Murcia.
+    function isKnownOutsideRegionEvent(value) {
+      const name = normalizeSource(value);
+      const knownOutside = new Set([
+        'carrera de navidad de callosa de segura 2026',
+        'xiii carrera de navidad vera 2026',
+        'i carrera popular san jeromin de benferri 2026',
+        'carrera y marcha de navidad san miguel de salinas 2026',
+        'gran premio de campo a traves villa de dolores',
+        '12a san silvestre pilarena 2026',
+        'xii carrera del pavo y papa noel'
+      ]);
+      return knownOutside.has(name) || (name.includes('san silvestre pilarena') && name.includes('2026'));
+    }
     function isIgnoredEventName(value) {
-      return normalizeSource(value) === 'encuentra tu proxima meta';
+      const name = normalizeSource(value);
+      return name === 'encuentra tu proxima meta' || isKnownOutsideRegionEvent(value);
     }
     function firestoreDateToISO(data) {
       const raw = String(data.fecha || '').trim();
@@ -1283,8 +1299,19 @@
       return '';
     }
     function firestoreCategory(data) {
-      const primary = normalizeSource([data.modalidad, data.nombre].join(' '));
-      return classifyDiscipline(primary, false)
+      const title = normalizeSource(data.nombre || '');
+      // El título del evento manda sobre el campo modalidad, que puede estar contaminado
+      // por una tarjeta compartida del calendario o por datos guardados en versiones anteriores.
+      const byTitle = classifyDiscipline(title, false);
+      if (byTitle) return byTitle;
+
+      // Los títulos de carreras populares/asfalto identifican Running aunque Firestore
+      // conserve por error una modalidad antigua como Triatlón.
+      if (/\b(carrera|cursa|media maraton|maraton|san silvestre|milla|atletismo|running|5k|10k|11k|15k|21k|42k)\b/.test(title)) {
+        return 'running';
+      }
+
+      return classifyDiscipline(normalizeSource(data.modalidad || ''), false)
         || classifyDiscipline(normalizeSource(data.descripcion || ''), true)
         || 'running';
     }
@@ -1330,21 +1357,53 @@
       };
       return aliases[city] || city;
     }
+    function eventUrlKey(event) {
+      const raw = String(event.url || '').trim();
+      try {
+        const parsed = new URL(raw);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+        const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+        const path = parsed.pathname.replace(/\/+$/, '').toLowerCase();
+        return host + path;
+      } catch {
+        return '';
+      }
+    }
     function deduplicateLoadedEvents(events) {
       const unique = new Map();
+      const sourceKeys = new Map();
       for (const [index, event] of events.entries()) {
         const cityKey = eventCityKey(event.city);
         const cityIsKnown = cityKey && cityKey !== 'region de murcia' && cityKey !== 'lugar por confirmar';
-        // Sin municipio confirmado no se deben fusionar dos pruebas distintas por coincidencia de nombre/fecha.
-        const key = cityIsKnown
+        const sourceUrl = eventUrlKey(event);
+        const sourceIdentity = sourceUrl && cityIsKnown
+          ? [eventNameKey(event.name), event.date, sourceUrl].join('|')
+          : '';
+        // Si el mismo enlace oficial y prueba se importó con dos localidades distintas,
+        // debe tratarse como el mismo evento. En el resto, se conserva la clave nombre/fecha/sede.
+        const normalKey = cityIsKnown
           ? [eventNameKey(event.name), event.date, cityKey].join('|')
           : ['sede-pendiente', event.id || event.url || index].join('|');
+        const key = sourceIdentity && sourceKeys.has(sourceIdentity)
+          ? sourceKeys.get(sourceIdentity)
+          : normalKey;
         const previous = unique.get(key);
         if (!previous) {
           unique.set(key, { ...event });
+          if (sourceIdentity) sourceKeys.set(sourceIdentity, key);
           continue;
         }
-        // Combinar fichas equivalentes: el cartel nunca depende del orden de Firestore.
+        // El scraper escribe una marca ISO en actualizado_el. Preferir la ficha que
+        // se verificó más recientemente para no conservar una localidad antigua errónea.
+        const previousTime = Date.parse(previous.updatedAt || '');
+        const incomingTime = Date.parse(event.updatedAt || '');
+        if (Number.isFinite(incomingTime) && (!Number.isFinite(previousTime) || incomingTime > previousTime)) {
+          if (event.city) previous.city = event.city;
+          if (event.date) previous.date = event.date;
+          if (event.name) previous.name = event.name;
+          if (event.category) previous.category = event.category;
+          previous.updatedAt = event.updatedAt;
+        }
         if (!previous.poster && event.poster) previous.poster = event.poster;
         if ((!previous.url || !safeHttpUrl(previous.url)) && safeHttpUrl(event.url)) previous.url = event.url;
         if ((!previous.description || previous.description.length < event.description?.length)
@@ -1353,6 +1412,7 @@
         if ((!previous.sourceName || previous.sourceName.length < event.sourceName?.length)
             && event.sourceName) previous.sourceName = event.sourceName;
         previous.activities = [...new Set([...(previous.activities || []), ...(event.activities || [])])];
+        if (sourceIdentity) sourceKeys.set(sourceIdentity, key);
       }
       return [...unique.values()];
     }
