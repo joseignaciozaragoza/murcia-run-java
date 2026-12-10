@@ -1,0 +1,34 @@
+name: Capturar páginas de muestra (temporal)
+
+on:
+  push:
+    branches: [probe-fixtures]
+
+permissions:
+  contents: write
+
+jobs:
+  capturar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Descargar páginas
+        shell: bash
+        run: |
+          mkdir -p fixtures
+          i=0
+          while read -r url; do
+            [ -z "$url" ] && continue
+            i=$((i+1))
+            code=$(curl -sL -A "Mozilla/5.0 (compatible; MurciaRunBot/1.0)" -m 40 -o "fixtures/p$i.html" -w '%{http_code}' "$url" || echo ERR)
+            echo "::notice::p$i $code $(wc -c < fixtures/p$i.html) $url"
+          done < .github/fixture-urls.txt
+      - name: Publicar capturas en rama fixtures-data
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout --orphan fixtures-data
+          git rm -rf -q --cached . || true
+          git add -f fixtures
+          git commit -q -m "fixtures"
+          git push -f origin fixtures-data
