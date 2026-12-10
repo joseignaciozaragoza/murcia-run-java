@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+
+    <title>Lineadesalida.net</title>
+    <link rel="shortcut icon" href="/favicons/favicon.ico" />
+
+    <!--Bootstrap-->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <!-- Estilos Web -->
+    <link rel="stylesheet" href="/css/web.css?v=1.0.1">
+    <link href="https://cdn.datatables.net/v/bm/dt-2.0.8/r-3.0.2/datatables.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.6.3/css/all.css"
+        integrity="sha384-UHRtZLI+pbxtHCWp1t77Bi1L4ZtiqrqD80Kn4Z8NTSRyMA2Fd33n5dQ8lWUE00s/" crossorigin="anonymous">
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,600,700,300italic,400italic,600italic">
+
+    <!-- CSS SELECT2 -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
+    <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" />
+
+    <style>
+        .select2-container.is-invalid .select2-selection {
+            border-color: #dc3545 !important;
+            padding-right: calc(1.5em + 0.75rem);
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' width='12' height='12' fill='none' stroke='%23dc3545'%3e%3ccircle cx='6' cy='6' r='4.5'/%3e%3cpath stroke-linejoin='round' d='M5.8 3.6h.4L6 6.5z'/%3e%3ccircle cx='6' cy='8.2' r='.6' fill='%23dc3545' stroke='none'/%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right calc(0.375em + 0.1875rem) center;
+            background-size: calc(0.75em + 0.375rem) calc(0.75em + 0.375rem);
+        }
+    </style>
+
+</head>
+
+<body class="d-flex flex-column min-vh-100">
+
+    <!-- PRUEBAS -->
+    <nav class="navbar navbar-expand-lg bg-body-tertiary sticky-top" data-bs-theme="dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/"><img src="/img/Logo.png" class="ancho_logo"
+                    alt="logo Linea De Salida" /></a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false"
+                aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarSupportedContent">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link active" aria-current="page" href="/">Inicio</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle active" href="#" role="button"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                            Carreras
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="/proximas-carreras">Próximas carreras</a></li>
+                            <li><a class="dropdown-item" href="/carreras-finalizadas">Carreras finalizadas</a></li>
+                        </ul>
+                    </li>
+                    <!-- Si hay alguna liga activa muestro el botón -->
+                                            <li class="nav-item">
+                            <a class="nav-link active" aria-current="page" href="/ligas-web">Ligas</a>
+                        </li>
+                                        <li class="nav-item">
+                        <a class="nav-link active" aria-current="page" href="/noticias">Noticias</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" aria-current="page" href="/consulta-inscripciones">Consulta de inscripciones</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" aria-current="page" href="/contacto">Contacto</a>
+                    </li>
+                </ul>
+                                    <a href="https://lineadesalida.net/login" class="btn bg-red d-none d-md-block" role="button">Iniciar sesión</a>
+                            </div>
+                            <a href="https://lineadesalida.net/login" class="btn bg-red d-block d-lg-none" role="button">Iniciar sesión</a>
+                    </div>
+    </nav>
+
+    
+     <!-- Incluye la aceptación de las Cookies -->
+            <!-- Main content -->
+<section class="content">
+    <div class="container-fluid">
+        <section class="row">
+            <!-- Banner (Oculto en ruta de mostrar una liga en concreto) -->
+                            <div class="col-12 col-md-1 order-md-last col-banner">
+                    <aside class="banner_sidebar d-block d-md-none order-first w-100">
+    <a href="https://amgelitesport.com/servicios/" target="_blank">
+        <div class="ancho_enlace_sidebar"></div>
+    </a>
+</aside>
+
+<aside class="banner_sidebar d-none d-md-block h-100 m-0 p-0">
+    <a href="https://amgelitesport.com/servicios/" target="_blank">
+        <div class="ancho_enlace_sidebar"></div>
+    </a>
+</aside>
+                </div>
+
+                <div class="col-12 col-md-11">
+                                <div class="row">
+                        <div class="col-12 col-md-10">
+
+                                <ul class="nav nav-underline nav-fill m-2 py-1 px-1">
+        <li class="nav-item">
+            <a class="nav-link active" aria-current="page">LIGAS</a>
+        </li>
+    </ul>
+    <!--CARRERA-->
+    <section class="col-12">
+        <div class="row mb-2">
+                            <a href="/ligas-web/liga-animal-2027" style="text-decoration: none; color: inherit;">
+                    <div class="col-12 mt-2">
+                        <!-- Contenedor general -->
+                        <div class="rounded-2 mb-3 d-md-flex align-items-center shadow"
+                            style="background: linear-gradient(135deg, #881414, #500707); color: white; padding: 15px; border: 1px solid #881414;">
+
+                            <!-- Imagen a la izquierda (o arriba en pantallas pequeñas) -->
+                            <div class="me-3 mb-3 mb-md-0 text-center">
+                                <img src="https://lineadesalida.net/storage/carteles/1790414705cartelLIGAanimal.jpeg" alt="Cartel de liga" class="img-fluid rounded"
+                                    style="max-width: 200px; height: auto;">
+                            </div>
+
+                            <!-- Información a la derecha (o abajo en pantallas pequeñas) -->
+                            <div class="w-100">
+                                <h4 class="mb-2 text-center text-md-start">LIGA ANIMAL 2027</h4>
+                                <p class="mb-0 text-center text-md-start"></p>
+                                <!--<p class="mb-0 text-center text-md-start">Nº carreras que puntúan:
+                                    4</p>-->
+
+                                
+                                <!-- Barra de progreso -->
+                                <p class="mt-2">Progreso de la liga</p>
+                                <div class="progress mx-2" style="height: 25px;">
+                                    <div class="progress-bar progress-bar-striped progress-bar-animated bg-dark"
+                                        role="progressbar" style="width: 0%;" 
+                                        aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+                                        0.00%
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+                            <a href="/ligas-web/liga-de-carreras-por-montana-fmrm-2026" style="text-decoration: none; color: inherit;">
+                    <div class="col-12 mt-2">
+                        <!-- Contenedor general -->
+                        <div class="rounded-2 mb-3 d-md-flex align-items-center shadow"
+                            style="background: linear-gradient(135deg, #881414, #500707); color: white; padding: 15px; border: 1px solid #881414;">
+
+                            <!-- Imagen a la izquierda (o arriba en pantallas pequeñas) -->
+                            <div class="me-3 mb-3 mb-md-0 text-center">
+                                <img src="https://lineadesalida.net/storage/carteles/1785145323cartelLigaMontana26.jpg" alt="Cartel de liga" class="img-fluid rounded"
+                                    style="max-width: 200px; height: auto;">
+                            </div>
+
+                            <!-- Información a la derecha (o abajo en pantallas pequeñas) -->
+                            <div class="w-100">
+                                <h4 class="mb-2 text-center text-md-start">Liga de Carreras Por Montaña FMRM 2026</h4>
+                                <p class="mb-0 text-center text-md-start"></p>
+                                <!--<p class="mb-0 text-center text-md-start">Nº carreras que puntúan:
+                                    5</p>-->
+
+                                
+                                <!-- Barra de progreso -->
+                                <p class="mt-2">Progreso de la liga</p>
+                                <div class="progress mx-2" style="height: 25px;">
+                                    <div class="progress-bar progress-bar-striped progress-bar-animated bg-dark"
+                                        role="progressbar" style="width: 100%;" 
+                                        aria-valuenow="100" aria-valuemin="0" aria-valuemax="100">
+                                        100.00%
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+                            <a href="/ligas-web/liga-marcha-nordica-2026" style="text-decoration: none; color: inherit;">
+                    <div class="col-12 mt-2">
+                        <!-- Contenedor general -->
+                        <div class="rounded-2 mb-3 d-md-flex align-items-center shadow"
+                            style="background: linear-gradient(135deg, #881414, #500707); color: white; padding: 15px; border: 1px solid #881414;">
+
+                            <!-- Imagen a la izquierda (o arriba en pantallas pequeñas) -->
+                            <div class="me-3 mb-3 mb-md-0 text-center">
+                                <img src="https://lineadesalida.net/storage/carteles/1774974537cartelLigaMarchaNordica26.jpeg" alt="Cartel de liga" class="img-fluid rounded"
+                                    style="max-width: 200px; height: auto;">
+                            </div>
+
+                            <!-- Información a la derecha (o abajo en pantallas pequeñas) -->
+                            <div class="w-100">
+                                <h4 class="mb-2 text-center text-md-start">Liga Marcha Nordica 2026</h4>
+                                <p class="mb-0 text-center text-md-start">Bienvenido a la Liga de Marcha Nórdica 2026 de la Federación de Montañismo de la Región de Murcia</p>
+                                <!--<p class="mb-0 text-center text-md-start">Nº carreras que puntúan:
+                                    4</p>-->
+
+                                
+                                <!-- Barra de progreso -->
+                                <p class="mt-2">Progreso de la liga</p>
+                                <div class="progress mx-2" style="height: 25px;">
+                                    <div class="progress-bar progress-bar-striped progress-bar-animated bg-dark"
+                                        role="progressbar" style="width: 80%;" 
+                                        aria-valuenow="80" aria-valuemin="0" aria-valuemax="100">
+                                        80.00%
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+                            <a href="/ligas-web/i-la-union-running-league" style="text-decoration: none; color: inherit;">
+                    <div class="col-12 mt-2">
+                        <!-- Contenedor general -->
+                        <div class="rounded-2 mb-3 d-md-flex align-items-center shadow"
+                            style="background: linear-gradient(135deg, #881414, #500707); color: white; padding: 15px; border: 1px solid #881414;">
+
+                            <!-- Imagen a la izquierda (o arriba en pantallas pequeñas) -->
+                            <div class="me-3 mb-3 mb-md-0 text-center">
+                                <img src="https://lineadesalida.net/storage/carteles/1768846341cartelILigaLaUnion.png" alt="Cartel de liga" class="img-fluid rounded"
+                                    style="max-width: 200px; height: auto;">
+                            </div>
+
+                            <!-- Información a la derecha (o abajo en pantallas pequeñas) -->
+                            <div class="w-100">
+                                <h4 class="mb-2 text-center text-md-start">I La Union Running League</h4>
+                                <p class="mb-0 text-center text-md-start">Bienvenido a la I Liga de Carreras Populares La Unión Running League</p>
+                                <!--<p class="mb-0 text-center text-md-start">Nº carreras que puntúan:
+                                    4</p>-->
+
+                                
+                                <!-- Barra de progreso -->
+                                <p class="mt-2">Progreso de la liga</p>
+                                <div class="progress mx-2" style="height: 25px;">
+                                    <div class="progress-bar progress-bar-striped progress-bar-animated bg-dark"
+                                        role="progressbar" style="width: 83.333333333333%;" 
+                                        aria-valuenow="83.333333333333" aria-valuemin="0" aria-valuemax="100">
+                                        83.33%
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+                            <a href="/ligas-web/ii-carthago-running-league" style="text-decoration: none; color: inherit;">
+                    <div class="col-12 mt-2">
+                        <!-- Contenedor general -->
+                        <div class="rounded-2 mb-3 d-md-flex align-items-center shadow"
+                            style="background: linear-gradient(135deg, #881414, #500707); color: white; padding: 15px; border: 1px solid #881414;">
+
+                            <!-- Imagen a la izquierda (o arriba en pantallas pequeñas) -->
+                            <div class="me-3 mb-3 mb-md-0 text-center">
+                                <img src="https://lineadesalida.net/storage/carteles/1767810498cartelCarthagoRunningLeague26.jpg" alt="Cartel de liga" class="img-fluid rounded"
+                                    style="max-width: 200px; height: auto;">
+                            </div>
+
+                            <!-- Información a la derecha (o abajo en pantallas pequeñas) -->
+                            <div class="w-100">
+                                <h4 class="mb-2 text-center text-md-start">II Carthago Running League</h4>
+                                <p class="mb-0 text-center text-md-start">Bienvenido a la II Liga de Carreras Ciudad de Cartagena</p>
+                                <!--<p class="mb-0 text-center text-md-start">Nº carreras que puntúan:
+                                    10</p>-->
+
+                                
+                                <!-- Barra de progreso -->
+                                <p class="mt-2">Progreso de la liga</p>
+                                <div class="progress mx-2" style="height: 25px;">
+                                    <div class="progress-bar progress-bar-striped progress-bar-animated bg-dark"
+                                        role="progressbar" style="width: 94.444444444444%;" 
+                                        aria-valuenow="94.444444444444" aria-valuemin="0" aria-valuemax="100">
+                                        94.44%
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+                            <a href="/ligas-web/i-carthago-mountain-league" style="text-decoration: none; color: inherit;">
+                    <div class="col-12 mt-2">
+                        <!-- Contenedor general -->
+                        <div class="rounded-2 mb-3 d-md-flex align-items-center shadow"
+                            style="background: linear-gradient(135deg, #881414, #500707); color: white; padding: 15px; border: 1px solid #881414;">
+
+                            <!-- Imagen a la izquierda (o arriba en pantallas pequeñas) -->
+                            <div class="me-3 mb-3 mb-md-0 text-center">
+                                <img src="https://lineadesalida.net/storage/carteles/1774005881cartelCarthagoMountainLeague26.jpg" alt="Cartel de liga" class="img-fluid rounded"
+                                    style="max-width: 200px; height: auto;">
+                            </div>
+
+                            <!-- Información a la derecha (o abajo en pantallas pequeñas) -->
+                            <div class="w-100">
+                                <h4 class="mb-2 text-center text-md-start">I Carthago Mountain League</h4>
+                                <p class="mb-0 text-center text-md-start">Bienvenido a la I Liga de Montaña Ciudad de Cartagena</p>
+                                <!--<p class="mb-0 text-center text-md-start">Nº carreras que puntúan:
+                                    5</p>-->
+
+                                
+                                <!-- Barra de progreso -->
+                                <p class="mt-2">Progreso de la liga</p>
+                                <div class="progress mx-2" style="height: 25px;">
+                                    <div class="progress-bar progress-bar-striped progress-bar-animated bg-dark"
+                                        role="progressbar" style="width: 100%;" 
+                                        aria-valuenow="100" aria-valuemin="0" aria-valuemax="100">
+                                        100.00%
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            
+        </div>
+    </section>
+
+                        </div>
+                        <!--BOTONES, NOTICIAS Y OTROS-->
+                        <!--Le he quitado espacio superior, si se quiere dejar como antes agregar esta clase al lado de mt-3: custom-padding-->
+                        <div class="col-12 col-md-2 mt-3">
+
+                            <a href="/consulta-inscripciones" style="text-decoration: none;">
+                                <div class="rounded-2 liga-hover mb-2 mx-3 mx-md-0 py-2" 
+                                    style="text-align: center; display: flex; align-items: center; justify-content: center;">
+                                    
+                                    <p style="font-size: 0.8em; font-weight: bold; margin: 0;">
+                                        <span>CONSULTA DE INSCRIPCIONES</span>
+                                    </p>
+                                    
+                                </div>
+                            </a>
+
+                            <!-- Si hay alguna liga activa muestro el botón -->
+                                                                                                <a href="/ligas-web/i-carthago-mountain-league" style="text-decoration: none">
+                                        <div class="rounded-2 pb-1 mb-2 liga-hover mx-3 mx-md-0"
+                                            style="text-align: center;">
+
+                                            <div style="height: 110px; overflow: hidden;">
+                                                <img src="https://lineadesalida.net/storage/miniaturas/1767810963miniaturaCarthagoMountainLeague26.jpg"
+                                                    alt="Cartel I Carthago Mountain League" class="rounded-2"
+                                                    style="width: 100%;">
+                                            </div>
+                                            
+                                            <p
+                                                style="margin: 0px 0; font-size: 0.8em; font-weight: bold; display: flex; justify-content: center; align-items: center; padding: 0 10px;">
+                                                <span>I CARTHAGO MOUNTAIN LEAGUE</span>
+                                            </p>
+                                        </div>
+                                    </a>
+                                                                    <a href="/ligas-web/ii-carthago-running-league" style="text-decoration: none">
+                                        <div class="rounded-2 pb-1 mb-2 liga-hover mx-3 mx-md-0"
+                                            style="text-align: center;">
+
+                                            <div style="height: 110px; overflow: hidden;">
+                                                <img src="https://lineadesalida.net/storage/miniaturas/1767810498miniaturaCarthagoRunningLeague26.jpg"
+                                                    alt="Cartel II Carthago Running League" class="rounded-2"
+                                                    style="width: 100%;">
+                                            </div>
+                                            
+                                            <p
+                                                style="margin: 0px 0; font-size: 0.8em; font-weight: bold; display: flex; justify-content: center; align-items: center; padding: 0 10px;">
+                                                <span>II CARTHAGO RUNNING LEAGUE</span>
+                                            </p>
+                                        </div>
+                                    </a>
+                                                                    <a href="/ligas-web/i-la-union-running-league" style="text-decoration: none">
+                                        <div class="rounded-2 pb-1 mb-2 liga-hover mx-3 mx-md-0"
+                                            style="text-align: center;">
+
+                                            <div style="height: 110px; overflow: hidden;">
+                                                <img src="https://lineadesalida.net/storage/miniaturas/1768846844minLigaLaUnion.png"
+                                                    alt="Cartel I La Union Running League" class="rounded-2"
+                                                    style="width: 100%;">
+                                            </div>
+                                            
+                                            <p
+                                                style="margin: 0px 0; font-size: 0.8em; font-weight: bold; display: flex; justify-content: center; align-items: center; padding: 0 10px;">
+                                                <span>I LA UNION RUNNING LEAGUE</span>
+                                            </p>
+                                        </div>
+                                    </a>
+                                                                    <a href="/ligas-web/liga-marcha-nordica-2026" style="text-decoration: none">
+                                        <div class="rounded-2 pb-1 mb-2 liga-hover mx-3 mx-md-0"
+                                            style="text-align: center;">
+
+                                            <div style="height: 110px; overflow: hidden;">
+                                                <img src="https://lineadesalida.net/storage/miniaturas/1775053621minLigaMarchaNordica.png"
+                                                    alt="Cartel Liga Marcha Nordica 2026" class="rounded-2"
+                                                    style="width: 100%;">
+                                            </div>
+                                            
+                                            <p
+                                                style="margin: 0px 0; font-size: 0.8em; font-weight: bold; display: flex; justify-content: center; align-items: center; padding: 0 10px;">
+                                                <span>LIGA MARCHA NORDICA 2026</span>
+                                            </p>
+                                        </div>
+                                    </a>
+                                                                    <a href="/ligas-web/liga-de-carreras-por-montana-fmrm-2026" style="text-decoration: none">
+                                        <div class="rounded-2 pb-1 mb-2 liga-hover mx-3 mx-md-0"
+                                            style="text-align: center;">
+
+                                            <div style="height: 110px; overflow: hidden;">
+                                                <img src="https://lineadesalida.net/storage/miniaturas/1785145323minLigaMontaña.png"
+                                                    alt="Cartel Liga de Carreras Por Montaña FMRM 2026" class="rounded-2"
+                                                    style="width: 100%;">
+                                            </div>
+                                            
+                                            <p
+                                                style="margin: 0px 0; font-size: 0.8em; font-weight: bold; display: flex; justify-content: center; align-items: center; padding: 0 10px;">
+                                                <span>LIGA DE CARRERAS POR MONTAñA FMRM 2026</span>
+                                            </p>
+                                        </div>
+                                    </a>
+                                                                    <a href="/ligas-web/liga-animal-2027" style="text-decoration: none">
+                                        <div class="rounded-2 pb-1 mb-2 liga-hover mx-3 mx-md-0"
+                                            style="text-align: center;">
+
+                                            <div style="height: 110px; overflow: hidden;">
+                                                <img src="https://lineadesalida.net/storage/miniaturas/1790414705miniaturaLIGA.jpeg"
+                                                    alt="Cartel LIGA ANIMAL 2027" class="rounded-2"
+                                                    style="width: 100%;">
+                                            </div>
+                                            
+                                            <p
+                                                style="margin: 0px 0; font-size: 0.8em; font-weight: bold; display: flex; justify-content: center; align-items: center; padding: 0 10px;">
+                                                <span>LIGA ANIMAL 2027</span>
+                                            </p>
+                                        </div>
+                                    </a>
+                                                            
+                            
+                            
+
+                            <div id="sidebar" class="d-flex flex-column align-items-stretch flex-shrink-0">
+                                <a href="/"
+                                    class="d-flex align-items-center flex-shrink-0 p-3 link-body-emphasis text-decoration-none border-bottom">
+                                    <h5 class="fs-5 fw-semibold">Entradas recientes</h5>
+                                </a>
+                                <section id="recent-posts-4">
+                                    <div class="list-group list-group-flush border-bottom scrollarea">
+
+                                                                                    <a href="/noticias/ix-trail-de-alumbres-inscripciones-abiertas"
+                                                class="list-group-item list-group-item-action py-3 lh-sm">
+                                                <div class="">
+                                                    <p class="mb-0" style="font-size: 14px;">IX Trail de Alumbres - Inscripciones abiertas</p>
+                                                </div>
+                                                
+                                            </a>
+                                                                                    <a href="/noticias/inscripcion-i-liga-animal-inscripciones-abiertas"
+                                                class="list-group-item list-group-item-action py-3 lh-sm">
+                                                <div class="">
+                                                    <p class="mb-0" style="font-size: 14px;">Inscripción I Liga Animal - Inscripciones abiertas</p>
+                                                </div>
+                                                
+                                            </a>
+                                                                                    <a href="/noticias/clasificaciones-inscripcion-i-liga-animal"
+                                                class="list-group-item list-group-item-action py-3 lh-sm">
+                                                <div class="">
+                                                    <p class="mb-0" style="font-size: 14px;">Clasificaciones Inscripción I Liga Animal</p>
+                                                </div>
+                                                
+                                            </a>
+                                                                                    <a href="/noticias/xiv-penarrubia-lorca-trail-inscripciones-abiertas"
+                                                class="list-group-item list-group-item-action py-3 lh-sm">
+                                                <div class="">
+                                                    <p class="mb-0" style="font-size: 14px;">XIV Peñarrubia Lorca Trail - Inscripciones abiertas</p>
+                                                </div>
+                                                
+                                            </a>
+                                                                                    <a href="/noticias/reportaje-fotografico-xxi-media-maraton-de-montana-y-10.5-k-de-calasparra"
+                                                class="list-group-item list-group-item-action py-3 lh-sm">
+                                                <div class="">
+                                                    <p class="mb-0" style="font-size: 14px;">Reportaje fotográfico XXI Media Maratón de Montaña y 10.5 K de Calasparra</p>
+                                                </div>
+                                                
+                                            </a>
+                                                                                    <a href="/noticias/reportaje-fotografico-ii-cross-solidario-vedruna"
+                                                class="list-group-item list-group-item-action py-3 lh-sm">
+                                                <div class="">
+                                                    <p class="mb-0" style="font-size: 14px;">Reportaje fotográfico II Cross Solidario Vedruna</p>
+                                                </div>
+                                                
+                                            </a>
+                                                                                    <a href="/noticias/xxi-travesía-internacional-a-nado-playas-de-san-javier-inscripciones-abiertas"
+                                                class="list-group-item list-group-item-action py-3 lh-sm">
+                                                <div class="">
+                                                    <p class="mb-0" style="font-size: 14px;">XXI Travesía Internacional a nado Playas de San Javier - Inscripciones abiertas</p>
+                                                </div>
+                                                
+                                            </a>
+                                                                                    <a href="/noticias/reportaje-fotografico-vi-carrera-popular-virgen-del-mar"
+                                                class="list-group-item list-group-item-action py-3 lh-sm">
+                                                <div class="">
+                                                    <p class="mb-0" style="font-size: 14px;">Reportaje fotográfico VI Carrera Popular Virgen del Mar</p>
+                                                </div>
+                                                
+                                            </a>
+                                        
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                    </div>
+                </div> <!-- Cierre del div dinámico -->
+            </div>
+        </section>
+    </div>
+</section>
+<!-- /.content -->
+    
+    <footer class="g-0 border-top mt-3">
+    <div class="container">
+        <div class="row">
+            <div class="col-12 col-md-4 mt-2 d-flex justify-content-start align-items-center">
+                <p class="text-body-secondary">© 2024 Línea de Salida</p>
+            </div>
+            <!-- Pequeño -->
+            <div class="col d-md-none">
+                <div class="row d-flex align-items-center">
+                    <div class="col-9">
+                        <p><a href="/aviso-legal-politica-privacidad" class="nav-link text-body-secondary">Aviso
+                                legal y
+                                política de privacidad</a></p>
+                        <p><a href="/contacto" class="nav-link text-body-secondary">Contacto</a></p>
+                    </div>
+
+                    <div class="col-3 text-end">
+                        <a href="#" class="nav-link text-body-secondary"><img
+                                src="https://lineadesalida.net/icons/up-arrow.png" style="width:3em"></img></a>
+                    </div>
+                </div>
+            </div>
+            <!-- Grande -->
+            <div class="col d-none d-md-block g-0 mt-2">
+                <div class="row d-flex justify-content-end">
+                    <div class="col d-flex justify-content-end align-items-center">
+                        <p><a href="/aviso-legal-politica-privacidad" class="nav-link text-body-secondary">Aviso
+                                legal y
+                                política de privacidad</a></p>
+                    </div>
+                    <div class="col-2 d-flex justify-content-center align-items-center">
+                        <p><a href="/contacto" class="nav-link text-body-secondary">Contacto</a></p>
+                    </div>
+                    <div class="col-1 me-0 text-end mb-2">
+                        <a href="#" class="nav-link text-body-secondary"><img
+                                src="https://lineadesalida.net/icons/up-arrow.png" style="width:3em"></img></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<!-- Modal Guía de Tallas HORUS / Personalizada -->
+<div class="modal fade" id="modalGuiaTallasHorus" tabindex="-1" aria-labelledby="modalGuiaTallasHorusLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content">
+            <div class="modal-header py-2 px-3 d-flex align-items-center justify-content-between">
+                <h5 class="modal-title font-weight-bold fw-bold mb-0" id="modalGuiaTallasHorusLabel">Guía de tallas</h5>
+                <div class="d-flex align-items-center gap-1 ms-auto me-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 btn-zoom-out" title="Alejar"><i class="bi bi-zoom-out"></i> <span class="d-none d-sm-inline">Alejar</span></button>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 btn-zoom-in" title="Ampliar"><i class="bi bi-zoom-in"></i> <span class="d-none d-sm-inline">Ampliar</span></button>
+                    <button type="button" class="btn btn-sm btn-outline-dark py-1 px-2 btn-zoom-reset" title="Restablecer"><i class="bi bi-arrow-counterclockwise"></i></button>
+                </div>
+                <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true" class="d-none d-bs-none">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body text-center p-1 p-md-2" style="overflow: auto; max-height: 80vh; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;">
+                <img id="modalGuiaTallasHorusImg" src="https://lineadesalida.net/storage/complementos/Guia_Tallas_Horus_Manga_Corta_UNISEX.jpg" class="img-fluid rounded modal-guia-tallas-img" alt="Guía de tallas" style="max-width: 100%; height: auto; cursor: zoom-in; transition: width 0.2s ease;">
+            </div>
+            <div class="modal-footer py-2 px-3 d-flex justify-content-between align-items-center">
+                <small class="text-muted">Toca la imagen o usa los botones para ampliar</small>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal" data-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+    <!-- REQUIRED JS SCRIPTS -->
+
+    <!-- jQuery 3 -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"
+        integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+    <!-- Bootstrap 5.3.3 -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous">
+    </script>
+    <!-- DataTables -->
+    <script src="https://cdn.datatables.net/v/bm/dt-2.0.8/r-3.0.2/datatables.min.js"></script>
+
+    
+    
+    <!-- Select2 -->
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+    <script>
+        $(document).ready(function() {
+            // Listener global para validación HTML5 en Select2
+            $('form').on('invalid-form invalid', 'select[required]', function(e) {
+                if ($(this).hasClass('select2-hidden-accessible')) {
+                    e.preventDefault();
+                    $(this).next('.select2-container').addClass('is-invalid');
+                    if (!$(this).next('.select2-container').hasClass('select2-container--open')) {
+                        $(this).select2('open');
+                    }
+                }
+            });
+            // Quitar el estado de error al cambiar la opción seleccionada
+            $(document).on('change', 'select', function() {
+                if ($(this).val()) {
+                    $(this).removeClass('is-invalid');
+                    $(this).next('.select2-container').removeClass('is-invalid');
+                }
+            });
+
+            // Validación inmediata en cliente para campos de subida PDF (formato y tamaño máx. 5 MB)
+            $(document).on('change', 'input[type="file"][accept*="pdf"]', function() {
+                var file = this.files && this.files[0] ? this.files[0] : null;
+                if (!file) {
+                    $(this).removeClass('is-invalid');
+                    return;
+                }
+
+                var maxBytes = 5 * 1024 * 1024;
+                var nombre = file.name || '';
+                var ext = nombre.includes('.') ? nombre.split('.').pop().toLowerCase() : '';
+                var tipo = (file.type || '').toLowerCase();
+                var esPdf = (ext === 'pdf') && (tipo === '' || tipo.indexOf('pdf') !== -1);
+
+                var titulo = '';
+                var mensaje = '';
+
+                if (!esPdf) {
+                    titulo = 'Formato de archivo no permitido';
+                    mensaje = 'Solo se admiten documentos en formato PDF (.pdf). No se permiten fotos, imágenes ni otros archivos' + (ext ? ' (has seleccionado .' + ext + ').' : '.');
+                } else if (file.size > maxBytes) {
+                    var mb = (file.size / (1024 * 1024)).toFixed(2).replace('.', ',');
+                    titulo = 'Archivo demasiado grande';
+                    mensaje = 'El archivo PDF supera el tamaño máximo permitido de 5 MB (tu archivo pesa ' + mb + ' MB). Por favor, reduce su tamaño e inténtalo de nuevo.';
+                }
+
+                if (mensaje !== '') {
+                    this.value = '';
+                    $(this).addClass('is-invalid');
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            icon: 'error',
+                            title: titulo,
+                            text: mensaje,
+                            confirmButtonColor: '#881414'
+                        });
+                    } else {
+                        alert(titulo + '\n\n' + mensaje);
+                    }
+                } else {
+                    $(this).removeClass('is-invalid');
+                }
+            });
+        });
+    </script>
+
+        <script>
+        $(document).ready(function() {
+
+        });
+    </script>
+    <script type="text/javascript">
+        const pedidoActivoId = null;
+        var relojCuentaAtrasCarrito = 0;
+
+        function actualizarCuentaAtrasCarrito() {
+            var minutos = Math.floor((relojCuentaAtrasCarrito % (60 * 60)) / 60);
+            var segundos = Math.floor(relojCuentaAtrasCarrito % 60);
+
+
+            if (document.getElementById('minutosCarrito')) {
+                document.getElementById('minutosCarrito').innerHTML = minutos;
+            }
+            if (document.getElementById('segundosCarrito')) {
+                document.getElementById('segundosCarrito').innerHTML = segundos;
+            }
+
+            if (relojCuentaAtrasCarrito > 0) {
+                relojCuentaAtrasCarrito--;
+            } else if (relojCuentaAtrasCarrito = 0) {
+                $('#minutosCarrito').text('00');
+                $('#segundosCarrito').text('00');
+
+                if (pedidoActivoId) {
+                    window.location.href =
+                        "https://lineadesalida.net/cancelaPedidoCarrito/__pedidoActivoId__".replace(
+                            '__pedidoActivoId__', pedidoActivoId);
+                }
+            }
+        }
+
+        actualizarCuentaAtrasCarrito();
+        setInterval(actualizarCuentaAtrasCarrito, 1000);
+    </script>
+    <script>
+
+    </script>
+<script>
+    (function() {
+        var currentZoomScale = 1.0;
+
+        function setGuiaZoom(scale) {
+            currentZoomScale = scale;
+            var img = document.getElementById('modalGuiaTallasHorusImg');
+            if (!img) return;
+
+            if (currentZoomScale <= 1.0) {
+                currentZoomScale = 1.0;
+                img.style.setProperty('max-width', '100%', 'important');
+                img.style.setProperty('width', 'auto', 'important');
+                img.style.cursor = 'zoom-in';
+            } else {
+                var wPercent = (currentZoomScale * 100) + '%';
+                img.style.setProperty('max-width', 'none', 'important');
+                img.style.setProperty('width', wPercent, 'important');
+                img.style.cursor = 'zoom-out';
+            }
+        }
+
+        document.addEventListener('click', function(e) {
+            // Click en Enlace Guía de Tallas
+            var btnLink = e.target.closest('.btn-guia-tallas-horus');
+            if (btnLink) {
+                e.preventDefault();
+                var imgUrl = btnLink.getAttribute('data-img');
+                var img = document.getElementById('modalGuiaTallasHorusImg');
+                if (img && imgUrl) {
+                    img.src = imgUrl;
+                }
+                setGuiaZoom(1.0);
+                var modalElem = document.getElementById('modalGuiaTallasHorus');
+                if (modalElem) {
+                    if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                        var modalObj = bootstrap.Modal.getInstance(modalElem) || new bootstrap.Modal(modalElem);
+                        modalObj.show();
+                    } else if (typeof jQuery !== 'undefined' && jQuery.fn && jQuery.fn.modal) {
+                        jQuery('#modalGuiaTallasHorus').modal('show');
+                    }
+                }
+                return;
+            }
+
+            // Click/Tap en la Imagen de la Guía
+            if (e.target && e.target.id === 'modalGuiaTallasHorusImg') {
+                if (currentZoomScale > 1.0) {
+                    setGuiaZoom(1.0);
+                } else {
+                    setGuiaZoom(2.2);
+                }
+                return;
+            }
+
+            // Botón Ampliar (+)
+            if (e.target.closest('.btn-zoom-in')) {
+                e.preventDefault();
+                setGuiaZoom(currentZoomScale + 0.4 > 3.2 ? 3.2 : currentZoomScale + 0.4);
+                return;
+            }
+
+            // Botón Alejar (-)
+            if (e.target.closest('.btn-zoom-out')) {
+                e.preventDefault();
+                setGuiaZoom(currentZoomScale - 0.4 < 1.0 ? 1.0 : currentZoomScale - 0.4);
+                return;
+            }
+
+            // Botón Restablecer
+            if (e.target.closest('.btn-zoom-reset')) {
+                e.preventDefault();
+                setGuiaZoom(1.0);
+                return;
+            }
+        });
+
+        // Restablecer zoom al cerrar modal
+        var modalElem = document.getElementById('modalGuiaTallasHorus');
+        if (modalElem) {
+            modalElem.addEventListener('hidden.bs.modal', function() {
+                setGuiaZoom(1.0);
+            });
+        }
+    })();
+</script>
+
+
+</body>
+
+</html>
