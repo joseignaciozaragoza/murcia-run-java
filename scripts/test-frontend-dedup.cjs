@@ -54,9 +54,9 @@ function extractFunction(name) {
   throw new Error('Función sin cierre: ' + name);
 }
 
-const names = ['safeHttpUrl', 'safePosterUrl', 'posterFromFirestoreData', 'normalizeSource', 'isKnownOutsideRegionEvent', 'isIgnoredEventName', 'classifyDiscipline', 'firestoreCategory', 'eventNameKey', 'eventCityKey', 'deduplicateLoadedEvents'];
+const names = ['safeHttpUrl', 'safePosterUrl', 'posterFromFirestoreData', 'normalizeSource', 'isKnownOutsideRegionEvent', 'isIgnoredEventName', 'classifyDiscipline', 'firestoreCategory', 'eventNameKey', 'eventCityKey', 'eventUrlKey', 'deduplicateLoadedEvents'];
 const source = names.map(extractFunction).join('\n') +
-  '\nmodule.exports = { deduplicateLoadedEvents, eventNameKey, safePosterUrl, posterFromFirestoreData, isKnownOutsideRegionEvent, isIgnoredEventName, firestoreCategory };';
+  '\nmodule.exports = { deduplicateLoadedEvents, eventNameKey, eventUrlKey, safePosterUrl, posterFromFirestoreData, isKnownOutsideRegionEvent, isIgnoredEventName, firestoreCategory };';
 const sandbox = { module: { exports: {} }, URL };
 vm.runInNewContext(source, sandbox, { filename: 'murciarun-dedup-functions.cjs' });
 const { deduplicateLoadedEvents, eventNameKey, safePosterUrl, posterFromFirestoreData, isKnownOutsideRegionEvent, isIgnoredEventName, firestoreCategory } = sandbox.module.exports;
@@ -152,9 +152,9 @@ assert.match(html, /referrerpolicy="no-referrer"/, 'Las imágenes deben evitar b
 
 {
   const result = deduplicateLoadedEvents([
-    event({ id: 'fecha-a' }),
-    event({ id: 'fecha-b', date: '2026-12-07' }),
-    event({ id: 'municipio-c', city: 'Lorca' })
+    event({ id: 'fecha-a', url: 'https://example.test/evento-a' }),
+    event({ id: 'fecha-b', date: '2026-12-07', url: 'https://example.test/evento-b' }),
+    event({ id: 'municipio-c', city: 'Lorca', url: 'https://example.test/evento-c' })
   ]);
   assert.equal(result.length, 3, 'No se deben unir eventos de fechas o municipios diferentes');
 }
@@ -165,6 +165,16 @@ assert.match(html, /referrerpolicy="no-referrer"/, 'Las imágenes deben evitar b
     event({ id: 'ordinal-b', name: 'Carrera de Águilas' })
   ]);
   assert.equal(result.length, 1, 'Las variantes equivalentes del nombre deben agruparse');
+}
+
+
+{
+  const result = deduplicateLoadedEvents([
+    event({ id: 'sede-incorrecta', city: 'Blanca', updatedAt: '2026-12-10T09:58:00.000Z' }),
+    event({ id: 'sede-verificada', city: 'Cieza', updatedAt: '2026-12-10T18:38:00.000Z' })
+  ]);
+  assert.equal(result.length, 1, 'El mismo enlace oficial no debe generar dos eventos por tener localidades diferentes');
+  assert.equal(result[0].city, 'Cieza', 'Debe conservar la localidad de la ficha actualizada más recientemente');
 }
 
 {
