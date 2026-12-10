@@ -1334,7 +1334,7 @@ public class Main {
                 || nombre.equals("i carrera popular san jeromin de benferri 2026")
                 || nombre.equals("carrera y marcha de navidad san miguel de salinas 2026")
                 || nombre.equals("gran premio de campo a traves villa de dolores")
-                || nombre.equals("12a san silvestre pilarena 2026")
+                || (nombre.contains("san silvestre pilarena") && nombre.contains("2026"))
                 || nombre.equals("xii carrera del pavo y papa noel");
     }
 
