@@ -1357,21 +1357,53 @@
       };
       return aliases[city] || city;
     }
+    function eventUrlKey(event) {
+      const raw = String(event.url || '').trim();
+      try {
+        const parsed = new URL(raw);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+        const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+        const path = parsed.pathname.replace(/\/+$/, '').toLowerCase();
+        return host + path;
+      } catch {
+        return '';
+      }
+    }
     function deduplicateLoadedEvents(events) {
       const unique = new Map();
+      const sourceKeys = new Map();
       for (const [index, event] of events.entries()) {
         const cityKey = eventCityKey(event.city);
         const cityIsKnown = cityKey && cityKey !== 'region de murcia' && cityKey !== 'lugar por confirmar';
-        // Sin municipio confirmado no se deben fusionar dos pruebas distintas por coincidencia de nombre/fecha.
-        const key = cityIsKnown
+        const sourceUrl = eventUrlKey(event);
+        const sourceIdentity = sourceUrl
+          ? [eventNameKey(event.name), event.date, sourceUrl].join('|')
+          : '';
+        // Si el mismo enlace oficial y prueba se importó con dos localidades distintas,
+        // debe tratarse como el mismo evento. En el resto, se conserva la clave nombre/fecha/sede.
+        const normalKey = cityIsKnown
           ? [eventNameKey(event.name), event.date, cityKey].join('|')
           : ['sede-pendiente', event.id || event.url || index].join('|');
+        const key = sourceIdentity && sourceKeys.has(sourceIdentity)
+          ? sourceKeys.get(sourceIdentity)
+          : normalKey;
         const previous = unique.get(key);
         if (!previous) {
           unique.set(key, { ...event });
+          if (sourceIdentity) sourceKeys.set(sourceIdentity, key);
           continue;
         }
-        // Combinar fichas equivalentes: el cartel nunca depende del orden de Firestore.
+        // El scraper escribe una marca ISO en actualizado_el. Preferir la ficha que
+        // se verificó más recientemente para no conservar una localidad antigua errónea.
+        const previousTime = Date.parse(previous.updatedAt || '');
+        const incomingTime = Date.parse(event.updatedAt || '');
+        if (Number.isFinite(incomingTime) && (!Number.isFinite(previousTime) || incomingTime > previousTime)) {
+          if (event.city) previous.city = event.city;
+          if (event.date) previous.date = event.date;
+          if (event.name) previous.name = event.name;
+          if (event.category) previous.category = event.category;
+          previous.updatedAt = event.updatedAt;
+        }
         if (!previous.poster && event.poster) previous.poster = event.poster;
         if ((!previous.url || !safeHttpUrl(previous.url)) && safeHttpUrl(event.url)) previous.url = event.url;
         if ((!previous.description || previous.description.length < event.description?.length)
@@ -1380,6 +1412,7 @@
         if ((!previous.sourceName || previous.sourceName.length < event.sourceName?.length)
             && event.sourceName) previous.sourceName = event.sourceName;
         previous.activities = [...new Set([...(previous.activities || []), ...(event.activities || [])])];
+        if (sourceIdentity) sourceKeys.set(sourceIdentity, key);
       }
       return [...unique.values()];
     }
