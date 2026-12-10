@@ -992,7 +992,7 @@ public class Main {
                 if (tarjeta == null && fuente.equals("Dorsal21")) {
                     String vecinos = obtenerContextoTarjetaVecinos(encabezado);
                     LocalDate fechaVecinos = parsearFecha(vecinos, hoy);
-                    String municipioVecinos = detectarMunicipio(vecinos);
+                    String municipioVecinos = detectarMunicipioUnicoEnTexto(vecinos);
                     if (fechaVecinos != null && !municipioVecinos.equals("Región de Murcia")) {
                         tarjeta = encabezado.parent() != null ? encabezado.parent() : encabezado;
                         contextoAlternativo = vecinos;
@@ -1018,7 +1018,7 @@ public class Main {
                             + "#murciarun-" + normalizarTexto(titulo).replace(" ", "-") + "-" + fecha;
                 }
 
-                String modalidad = detectarModalidad(titulo, textoCompleto, modalidadPorDefecto);
+                String modalidad = detectarModalidad(titulo, modalidadPorDefecto);
                 String imagen = extraerImagenTarjeta(tarjeta, titulo);
                 int antes = mapaUnico.size();
                 registrarCarrera(mapaUnico, nombresVistos, titulo, href, fuente,
@@ -1133,6 +1133,8 @@ public class Main {
             int candidatosValidos = 0;
             int nuevos = 0;
             int duplicados = 0;
+            int fichasAlcanzaVerificadas = 0;
+            Set<String> urlsAlcanzaProcesadas = new HashSet<>();
 
             for (Element a : doc.select("a[href]")) {
                 String href = a.attr("abs:href").trim();
@@ -1166,6 +1168,10 @@ public class Main {
                     }
                 }
                 if (!coincidePatron) continue;
+                // El calendario repite varios enlaces de cada ficha (cartel, ficha, botones).
+                // Solo procesar una vez cada URL de evento para evitar duplicados y consultas repetidas.
+                if (fuente.equals("Alcanza Tu Meta")
+                        && (!urlsAlcanzaProcesadas.add(href) || mapaUnico.containsKey(href))) continue;
 
                 String textoEnlace = a.text().trim();
                 Element contenedor = obtenerContenedorFicha(a);
@@ -1194,13 +1200,32 @@ public class Main {
                 if (titulo.contains("2024") || titulo.contains("2025")) continue;
 
                 String contextoBusqueda = titulo + " " + textoCompleto;
-                // La ubicación solo se obtiene de campos de sede/localidad o de la ficha oficial.
-                // Nunca se deduce buscando nombres de municipios en el título o en la descripción:
-                // eso confundía menciones y sedes de otros eventos.
+                // La tarjeta es solo contexto auxiliar: puede contener varias pruebas y sus sedes.
                 String municipio = detectarMunicipioFicha(contenedor);
                 LocalDate fechaDetectada = parsearFecha(contextoBusqueda, hoy);
 
-                if ((fechaDetectada == null || municipio.equals("Región de Murcia") || fuente.equals("Dorsal21")) && detallesConsultados < 80) {
+                if (fuente.equals("Alcanza Tu Meta")) {
+                    // En esta fuente, verificar fecha y localidad siempre en la página individual.
+                    // Nunca aceptar la fecha o ciudad de un contenedor compartido del calendario.
+                    if (fichasAlcanzaVerificadas >= 80) continue;
+                    fichasAlcanzaVerificadas++;
+                    String textoDetalle = obtenerTextoDetalle(href);
+                    if (textoDetalle.isEmpty()) {
+                        System.out.println("ALCANZA_EVENTO_OMITIDO_SIN_FICHA -> " + titulo);
+                        continue;
+                    }
+                    LocalDate fechaDetalle = parsearFecha(textoDetalle, hoy);
+                    String municipioDetalle = obtenerMunicipioDetalle(href);
+                    if (fechaDetalle == null || fechaDetalle.isBefore(hoy)
+                            || municipioDetalle.equals("Región de Murcia")) {
+                        System.out.println("ALCANZA_EVENTO_OMITIDO_NO_VERIFICADO -> " + titulo
+                                + " | fecha=" + fechaDetalle + " | municipio=" + municipioDetalle);
+                        continue;
+                    }
+                    fechaDetectada = fechaDetalle;
+                    municipio = municipioDetalle;
+                } else if ((fechaDetectada == null || municipio.equals("Región de Murcia")
+                        || fuente.equals("Dorsal21")) && detallesConsultados < 80) {
                     String textoDetalle = obtenerTextoDetalle(href);
                     if (!textoDetalle.isEmpty()) {
                         detallesConsultados++;
@@ -1226,12 +1251,11 @@ public class Main {
                     continue;
                 }
 
-                String modalidad = detectarModalidad(titulo, textoCompleto, modalidadPorDefecto);
-                // Nunca asociar imágenes de una tarjeta amplia: puede contener varias pruebas.
-                // Solo se acepta la imagen declarada por la ficha individual (Open Graph). 
+                // La modalidad se decide por el título, no por el texto de una tarjeta compartida.
+                String modalidad = detectarModalidad(titulo, modalidadPorDefecto);
                 String imagen = null;
-                // Si el bloque del calendario no lleva cartel, consulta metadatos Open Graph de la ficha.
-                if (imagen == null && detallesConsultados < 45) {
+                // Mantener la recuperación de carteles sin reutilizar imágenes de contenedores generales.
+                if (detallesConsultados < 45) {
                     imagen = obtenerImagenDetalle(href, titulo);
                     detallesConsultados++;
                 }
@@ -1303,6 +1327,17 @@ public class Main {
         return nombre.replaceAll("[^a-z0-9]", "");
     }
 
+    static boolean esEventoConocidoFueraDeMurcia(String titulo) {
+        String nombre = normalizarTexto(titulo);
+        return nombre.equals("carrera de navidad de callosa de segura 2026")
+                || nombre.equals("xiii carrera de navidad vera 2026")
+                || nombre.equals("i carrera popular san jeromin de benferri 2026")
+                || nombre.equals("carrera y marcha de navidad san miguel de salinas 2026")
+                || nombre.equals("gran premio de campo a traves villa de dolores")
+                || nombre.equals("12a san silvestre pilarena 2026")
+                || nombre.equals("xii carrera del pavo y papa noel");
+    }
+
     private static void registrarCarrera(LinkedHashMap mapaUnico,
                                          HashMap nombresVistos,
                                          String titulo,
@@ -1323,6 +1358,10 @@ public class Main {
                                          LocalDate fechaDetectada,
                                          String modalidad,
                                          String imagen) {
+        if (esEventoConocidoFueraDeMurcia(titulo)) {
+            System.out.println("EVENTO_FUERA_DE_MURCIA_OMITIDO -> " + titulo);
+            return;
+        }
         municipio = corregirMunicipioEvento(titulo, municipio);
         if (mapaUnico.containsKey(href)) {
             // Si dos calendarios publican el mismo enlace, conservar la ficha y completar ciudad/cartel
@@ -1503,25 +1542,21 @@ public class Main {
 
     private static Element obtenerContenedorFicha(Element a) {
         Element actual = a.parent();
-        Element mejorCandidato = a.parent();
+        Element mejorCandidato = null;
         for (int i = 0; i < 8 && actual != null; i++) {
             String tag = actual.tagName();
             String clase = actual.className().toLowerCase(Locale.ROOT);
             String texto = actual.text().trim();
-            int titulos = actual.select("h1, h2, h3, h4, h5, .titulo, .title, .event-title, .entry-title, .elementor-heading-title").size();
+            int titulos = actual.select("h1, h2, h3, h4, h5, .titulo, .title, .event-title, .entry-title, .elementor-heading-title, td:first-child").size();
+            boolean pareceTarjeta = tag.equals("tr") || tag.equals("article") || tag.equals("li")
+                    || clase.matches(".*(card|event|carrera|item|prueba|row|box).*");
 
-            if (tag.equals("tr") || tag.equals("article") || tag.equals("li") ||
-                clase.matches(".*(card|event|carrera|item|prueba|row|box).*")) {
-                return actual;
-            }
-
-            // FAMU utiliza contenedores WordPress/Elementor: un bloque corto con un solo
-            // encabezado suele corresponder a la ficha que contiene el enlace de reglamento.
-            if (titulos == 1 && texto.length() <= 900) {
-                mejorCandidato = actual;
-            }
+            // No subir hasta una fila/columna general que agrupe varias pruebas.
+            if (pareceTarjeta && titulos == 1 && texto.length() <= 1400) return actual;
+            if (titulos == 1 && texto.length() <= 900) mejorCandidato = actual;
             actual = actual.parent();
         }
+        // Sin una tarjeta inequívoca, extraer el título del enlace y validar la ficha individual.
         return mejorCandidato;
     }
 
@@ -1621,7 +1656,7 @@ public class Main {
         // En Dorsal21 y otras fuentes, la localidad puede aparecer como texto simple
         // dentro de la tarjeta, sin una clase HTML de ubicación. Limitar la búsqueda
         // a la tarjeta evita confundirla con localidades de otras pruebas de la página.
-        String municipioEnTarjeta = detectarMunicipio(ficha.text());
+        String municipioEnTarjeta = detectarMunicipioUnicoEnTexto(ficha.text());
         if (!municipioEnTarjeta.equals("Región de Murcia")) return municipioEnTarjeta;
         return "Región de Murcia";
     }
@@ -1673,6 +1708,23 @@ public class Main {
             // dejamos la localidad pendiente en lugar de inventarla.
         } catch (Exception ignored) { }
         return "Región de Murcia";
+    }
+
+    // Si un bloque contiene más de una localidad distinta, no asignar la primera por azar.
+    static String detectarMunicipioUnicoEnTexto(String texto) {
+        if (texto == null || texto.trim().isEmpty()) return "Región de Murcia";
+        String normalizado = " " + normalizarTexto(texto) + " ";
+        LinkedHashSet<String> encontrados = new LinkedHashSet<>();
+        for (Object objeto : MUNICIPIOS_MURCIA) {
+            String localidad = String.valueOf(objeto);
+            String clave = normalizarTexto(localidad);
+            if (clave.isEmpty() || !normalizado.contains(" " + clave + " ")) continue;
+            String canonico = detectarMunicipio(localidad);
+            if (canonico != null && !canonico.equals("Región de Murcia")) encontrados.add(canonico);
+        }
+        // "Murcia" puede aparecer como provincia junto a un municipio concreto.
+        if (encontrados.size() > 1) encontrados.remove("Murcia");
+        return encontrados.size() == 1 ? encontrados.iterator().next() : "Región de Murcia";
     }
 
     static String detectarMunicipio(String texto) {
@@ -1815,13 +1867,11 @@ public class Main {
         return null;
     }
 
-    // La modalidad se decide por el título. El texto completo de la tarjeta (patrocinadores,
-    // otras pruebas, menús) solo se usa si el título no basta y únicamente para modalidades fiables.
+    // La modalidad se decide exclusivamente por el título de la prueba.
+    // El texto adicional puede contener otras competiciones, patrocinadores o eslóganes.
     static String detectarModalidad(String titulo, String textoAdicional, String defecto) {
         String porTitulo = clasificarModalidad(normalizarTexto(titulo), false);
-        if (porTitulo != null) return porTitulo;
-        String porTexto = clasificarModalidad(normalizarTexto(textoAdicional), true);
-        return porTexto != null ? porTexto : defecto;
+        return porTitulo != null ? porTitulo : defecto;
     }
 
     static String detectarModalidad(String titulo, String defecto) {
