@@ -643,16 +643,20 @@ public class Main {
                 && !esImagenCartelValida(actual, contexto);
     }
 
+    private static final Pattern PATRON_IMAGEN_NO_CARTEL = Pattern.compile(
+            "(^|[^a-z0-9])(logo|logos|logotipo|avatar|favicon|placeholder|sprite|icono|iconos)([^a-z0-9]|$)");
+
     static boolean esImagenCartelValida(String image, String contexto) {
         if (image == null || (!image.startsWith("https://") && !image.startsWith("http://"))) return false;
         String ruta = image.toLowerCase(Locale.ROOT).split("[?#]", 2)[0];
         // No considerar como cartel los logotipos de marca compartidos por el portal.
         if (ruta.contains("/images/marcas/") || ruta.endsWith("/asuspuestos.png")) return false;
-        String normalizado = normalizarTexto(image + " " + (contexto == null ? "" : contexto));
         if (ruta.endsWith(".svg") || ruta.endsWith(".ico")) return false;
-        if (normalizado.contains("logo") || normalizado.contains("avatar")
-                || normalizado.contains("favicon") || normalizado.contains("placeholder")
-                || normalizado.contains("sprite") || normalizado.contains("icono")) return false;
+        // Se mira solo la ruta de la imagen y por palabras completas: antes se buscaba "logo"
+        // como subcadena en la URL y en el nombre del evento y se descartaban carteles válidos
+        // (p. ej. "catálogo", "diálogo").
+        String sinEsquema = ruta.replaceFirst("^https?://[^/]+", "");
+        if (PATRON_IMAGEN_NO_CARTEL.matcher(sinEsquema).find()) return false;
         return true;
     }
 
@@ -1014,7 +1018,7 @@ public class Main {
                             + "#murciarun-" + normalizarTexto(titulo).replace(" ", "-") + "-" + fecha;
                 }
 
-                String modalidad = detectarModalidad(titulo + " " + textoCompleto, modalidadPorDefecto);
+                String modalidad = detectarModalidad(titulo, textoCompleto, modalidadPorDefecto);
                 String imagen = extraerImagenTarjeta(tarjeta, titulo);
                 int antes = mapaUnico.size();
                 registrarCarrera(mapaUnico, nombresVistos, titulo, href, fuente,
@@ -1222,7 +1226,7 @@ public class Main {
                     continue;
                 }
 
-                String modalidad = detectarModalidad(titulo + " " + textoCompleto, modalidadPorDefecto);
+                String modalidad = detectarModalidad(titulo, textoCompleto, modalidadPorDefecto);
                 // Nunca asociar imágenes de una tarjeta amplia: puede contener varias pruebas.
                 // Solo se acepta la imagen declarada por la ficha individual (Open Graph). 
                 String imagen = null;
@@ -1782,22 +1786,45 @@ public class Main {
         return "Región de Murcia";
     }
 
-    private static String detectarModalidad(String titulo, String defecto) {
-        String lower = normalizarTexto(titulo);
-        if (lower.contains("acuatl")) return "Acuatlón";
-        if (lower.contains("triatl")) return "Triatlón";
-        if (lower.contains("duatl")) return "Duatlón";
-        if (lower.contains("crossfit") || lower.contains("crosstraining") || lower.contains("throwdown") || lower.contains("wod")) return "CrossFit";
-        if (lower.contains("hyrox") || lower.contains("hyroxx")) return "HYROX";
-        if (lower.contains("mtb") || lower.contains("btt") || lower.contains("xcm") || lower.contains("xco")
-                || lower.contains("mountain bike") || lower.contains("bicicleta de montana")) return "MTB";
-        if (lower.contains("ciclismo") || lower.contains("ciclista") || lower.contains("carretera")
-                || lower.contains("cicloturista") || lower.contains("criterium") || lower.contains("vuelta ciclista")) return "Ciclismo de carretera";
-        if (lower.contains("campo a traves") || lower.contains("cross country")) return "Campo a través";
-        if (lower.contains("trail") || lower.contains("montana") || lower.contains("cxm") || lower.contains("carrera por montana")) return "Trail";
-        if (lower.contains("senderismo") || lower.contains("ruta senderista") || lower.contains("caminata")) return "Senderismo";
-        if (lower.contains("natacion") || lower.contains("travesia") || lower.contains("aguas abiertas")) return "Natación";
-        if (lower.contains("atletismo") || lower.contains("pista")) return "Atletismo";
-        return defecto;
+    private static final Object[][] REGLAS_MODALIDAD = {
+        {"Acuatlón", Pattern.compile("\\b(acuatl\\w*|aquathlon|aquatlon)\\b")},
+        {"Triatlón", Pattern.compile("\\b(triatl\\w*|triathlon)\\b")},
+        {"Duatlón", Pattern.compile("\\b(duatl\\w*|duathlon)\\b")},
+        // "travesía" a secas es habitual en senderismo, trail y BTT: solo cuenta con "a nado".
+        {"Natación", Pattern.compile("\\b(natacion|swimrun|aguas abiertas|travesia a nado|travesia nado|a nado)\\b")},
+        {"CrossFit", Pattern.compile("\\b(crossfit|crosstraining|throwdown|wod)\\b")},
+        {"HYROX", Pattern.compile("\\b(hyrox|hyroxx)\\b")},
+        {"MTB", Pattern.compile("\\b(mtb|btt|xcm|xco|mountain bike|bicicleta de montana)\\b")},
+        // "carretera" ya no basta: muchas carreras a pie salen "por carretera".
+        {"Ciclismo de carretera", Pattern.compile("\\b(ciclismo|ciclista|ciclistas|cicloturista|cicloturistas|ciclocross|ciclosportiva|criterium|vuelta ciclista|gran fondo)\\b")},
+        {"Campo a través", Pattern.compile("\\b(campo a traves|cross country|cross)\\b")},
+        {"Trail", Pattern.compile("\\b(trail|montana|cxm|kilometro vertical|kv)\\b")},
+        {"Senderismo", Pattern.compile("\\b(senderismo|ruta senderista|marcha senderista|caminata)\\b")},
+        {"Atletismo", Pattern.compile("\\b(atletismo|pista)\\b")}
+    };
+    // Disciplinas que el texto completo de la tarjeta puede fijar sin ambigüedad.
+    private static final Set<String> MODALIDADES_FIABLES_EN_TEXTO = new HashSet<>(
+            Arrays.asList("Acuatlón", "Triatlón", "Duatlón", "Natación"));
+
+    private static String clasificarModalidad(String normalizado, boolean soloFiables) {
+        for (Object[] regla : REGLAS_MODALIDAD) {
+            String modalidad = (String) regla[0];
+            if (soloFiables && !MODALIDADES_FIABLES_EN_TEXTO.contains(modalidad)) continue;
+            if (((Pattern) regla[1]).matcher(normalizado).find()) return modalidad;
+        }
+        return null;
+    }
+
+    // La modalidad se decide por el título. El texto completo de la tarjeta (patrocinadores,
+    // otras pruebas, menús) solo se usa si el título no basta y únicamente para modalidades fiables.
+    static String detectarModalidad(String titulo, String textoAdicional, String defecto) {
+        String porTitulo = clasificarModalidad(normalizarTexto(titulo), false);
+        if (porTitulo != null) return porTitulo;
+        String porTexto = clasificarModalidad(normalizarTexto(textoAdicional), true);
+        return porTexto != null ? porTexto : defecto;
+    }
+
+    static String detectarModalidad(String titulo, String defecto) {
+        return detectarModalidad(titulo, "", defecto);
     }
 }
