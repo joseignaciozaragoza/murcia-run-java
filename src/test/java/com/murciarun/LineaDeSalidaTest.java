@@ -113,4 +113,18 @@ class LineaDeSalidaTest {
         assertEquals("https://lineadesalida.net/carreras/x/reglamento",
                 Main.normalizarUrlFicha("https://lineadesalida.net/carreras/x/reglamento"));
     }
+
+    @Test
+    void mismoOrganizadorYDiaConPruebasDistintasNoSeFusiona() {
+        assertFalse(Main.esMismaCarrera("XIII San Jorge Dragon Trail", "Molina de Segura",
+                "XIII San Jorge Dragon Kid Cross", "Molina de Segura"));
+        assertFalse(Main.modalidadesCompatibles("Trail", "Asfalto"));
+        assertTrue(Main.modalidadesCompatibles("Trail", "trail"));
+    }
+
+    @Test
+    void laMismaRutaPublicadaPorDosAgendasSeFusiona() {
+        assertTrue(Main.esMismaCarrera("RUTA SENDERISTA: Estación del Puerto Cueva del Pruerto", "Calasparra",
+                "Ruta senderista Estacion de Calasparra - Cueva del puerto", "Calasparra"));
+    }
 }

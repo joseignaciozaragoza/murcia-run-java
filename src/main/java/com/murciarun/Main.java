@@ -267,6 +267,9 @@ public class Main {
         // Línea de Salida: cronometradora murciana; sus fichas incluyen cartel, fecha, sede e inscripción.
         rastrearLineaDeSalida(mapaUnico, nombresVistos);
 
+        int fusionadas = fusionarDuplicadosEntreFuentes(mapaUnico);
+        System.out.println("OK -> fusión final de duplicados entre fuentes: " + fusionadas);
+
         completarCartelesFaltantes(mapaUnico);
         return new ArrayList(mapaUnico.values());
     }
@@ -799,7 +802,7 @@ public class Main {
         Set<String> union = new HashSet<>(a);
         union.addAll(b);
         double jaccard = (double) comunes.size() / union.size();
-        if (jaccard < 0.5) return false;
+        if (jaccard < 0.6) return false;
         String mA = normalizarTexto(municipioA), mB = normalizarTexto(municipioB);
         boolean genericoA = mA.isEmpty() || mA.equals("region de murcia");
         boolean genericoB = mB.isEmpty() || mB.equals("region de murcia");
@@ -816,16 +819,62 @@ public class Main {
         return href.replaceFirst("(?i)^(https?://[^/]*babelsport\\.com/evento/[^/]+)/reglamento/?$", "$1/");
     }
 
+    // Dos fichas con modalidades distintas (p. ej. "Trail" y "Kid Cross" el mismo día y en el mismo
+    // pueblo) son pruebas distintas aunque compartan organizador y parte del nombre.
+    static boolean modalidadesCompatibles(String a, String b) {
+        String x = normalizarTexto(a), y = normalizarTexto(b);
+        return x.isEmpty() || y.isEmpty() || x.equals(y);
+    }
+
     private static HashMap buscarEventoEquivalente(LinkedHashMap mapaUnico, String titulo,
-                                                   LocalDate fecha, String municipio) {
+                                                   LocalDate fecha, String municipio, String modalidad) {
         String fechaTexto = fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         for (Object obj : mapaUnico.values()) {
             HashMap existente = (HashMap) obj;
             if (!fechaTexto.equals(String.valueOf(existente.get("fecha")))) continue;
+            if (!modalidadesCompatibles(modalidad, String.valueOf(existente.get("modalidad")))) continue;
             if (esMismaCarrera(titulo, municipio, String.valueOf(existente.get("nombre")),
                     String.valueOf(existente.get("municipio")))) return existente;
         }
         return null;
+    }
+
+    // Pasada final: la misma prueba publicada por dos agendas con nombres distintos se conserva una vez
+    // (se mantiene la ficha de la fuente que se rastrea antes) y se completa su cartel si faltaba.
+    private static int fusionarDuplicadosEntreFuentes(LinkedHashMap mapaUnico) {
+        LinkedHashMap resultado = new LinkedHashMap();
+        int fusionadas = 0;
+        for (Object entrada : mapaUnico.entrySet()) {
+            Map.Entry e = (Map.Entry) entrada;
+            HashMap evento = (HashMap) e.getValue();
+            HashMap previo = null;
+            String fechaTexto = String.valueOf(evento.get("fecha"));
+            for (Object o : resultado.values()) {
+                HashMap k = (HashMap) o;
+                if (!fechaTexto.equals(String.valueOf(k.get("fecha")))) continue;
+                if (fechaTexto.equals("Fecha por confirmar")) continue;
+                if (!modalidadesCompatibles(String.valueOf(evento.get("modalidad")), String.valueOf(k.get("modalidad")))) continue;
+                if (esMismaCarrera(String.valueOf(evento.get("nombre")), String.valueOf(evento.get("municipio")),
+                        String.valueOf(k.get("nombre")), String.valueOf(k.get("municipio")))) { previo = k; break; }
+            }
+            if (previo == null) {
+                resultado.put(e.getKey(), evento);
+                continue;
+            }
+            fusionadas++;
+            Object cartelPrevio = previo.get("imagen");
+            Object cartelNuevo = evento.get("imagen");
+            if (cartelNuevo instanceof String && debeReemplazarCartel(
+                    cartelPrevio instanceof String ? (String) cartelPrevio : null,
+                    (String) cartelNuevo, String.valueOf(previo.get("nombre")))) {
+                previo.put("imagen", cartelNuevo);
+            }
+            System.out.println("DUPLICADO_FINAL -> " + evento.get("nombre") + " [" + evento.get("fuente")
+                    + "] | " + fechaTexto + " | ya existe como: " + previo.get("nombre") + " [" + previo.get("fuente") + "]");
+        }
+        mapaUnico.clear();
+        mapaUnico.putAll(resultado);
+        return fusionadas;
     }
 
     private static void rastrearLineaDeSalida(LinkedHashMap mapaUnico, HashMap nombresVistos) {
@@ -839,7 +888,7 @@ public class Main {
                     .timeout(18000)
                     .get();
             for (TarjetaLinea t : leerTarjetasLineaDeSalida(doc, hoy)) {
-                HashMap equivalente = buscarEventoEquivalente(mapaUnico, t.titulo, t.fecha, t.municipio);
+                HashMap equivalente = buscarEventoEquivalente(mapaUnico, t.titulo, t.fecha, t.municipio, t.modalidad);
                 if (equivalente != null) {
                     duplicadas++;
                     Object cartelActual = equivalente.get("imagen");
