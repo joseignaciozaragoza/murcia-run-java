@@ -830,7 +830,7 @@
       messagingSenderId: "267199826075",
       appId: "1:267199826075:web:3c6bcb6cdc93f656ac9e3e"
     };
-    const ALLOWED_SOURCES = new Set(['alcanza tu meta', 'asuspuestos', 'cruzando la meta', 'dorsal21', 'chiplevante', 'maraton murcia']);
+    const ALLOWED_SOURCES = new Set(['alcanza tu meta', 'asuspuestos', 'cruzando la meta', 'dorsal21', 'chiplevante', 'maraton murcia', 'linea de salida']);
 
     // Los eventos y la fecha de sincronización proceden de Firestore.
     let EVENTS = [];
@@ -1377,10 +1377,11 @@
         const cityIsKnown = cityKey && cityKey !== 'region de murcia' && cityKey !== 'lugar por confirmar';
         const sourceUrl = eventUrlKey(event);
         const sourceIdentity = sourceUrl && cityIsKnown
-          ? [eventNameKey(event.name), event.date, sourceUrl].join('|')
+          ? [eventNameKey(event.name), sourceUrl].join('|')
           : '';
-        // Si el mismo enlace oficial y prueba se importó con dos localidades distintas,
-        // debe tratarse como el mismo evento. En el resto, se conserva la clave nombre/fecha/sede.
+        // Si el mismo enlace oficial y prueba se importó con dos localidades o dos fechas distintas
+        // (una lectura antigua errónea y otra corregida), debe tratarse como el mismo evento
+        // y prevalece la ficha verificada más recientemente. En el resto, se conserva la clave nombre/fecha/sede.
         const normalKey = cityIsKnown
           ? [eventNameKey(event.name), event.date, cityKey].join('|')
           : ['sede-pendiente', event.id || event.url || index].join('|');

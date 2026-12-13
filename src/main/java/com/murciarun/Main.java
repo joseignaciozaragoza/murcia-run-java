@@ -264,6 +264,12 @@ public class Main {
         // cuya fecha aparece expresamente publicada (42K y 21K).
         rastrearMaratonMurcia(mapaUnico, nombresVistos);
 
+        // Línea de Salida: cronometradora murciana; sus fichas incluyen cartel, fecha, sede e inscripción.
+        rastrearLineaDeSalida(mapaUnico, nombresVistos);
+
+        int fusionadas = fusionarDuplicadosEntreFuentes(mapaUnico);
+        System.out.println("OK -> fusión final de duplicados entre fuentes: " + fusionadas);
+
         completarCartelesFaltantes(mapaUnico);
         return new ArrayList(mapaUnico.values());
     }
@@ -695,6 +701,213 @@ public class Main {
         int coincidencias = palabras.size();
         return coincidencias >= Math.min(2, esperadas)
                 && ((double) coincidencias / esperadas) >= 0.6;
+    }
+
+
+    // ------------------------------------------------------------------
+    // Línea de Salida (https://lineadesalida.net/proximas-carreras)
+    // ------------------------------------------------------------------
+    static final class TarjetaLinea {
+        final String titulo, url, municipio, imagen, modalidad;
+        final LocalDate fecha;
+        TarjetaLinea(String titulo, String url, String municipio, LocalDate fecha, String imagen, String modalidad) {
+            this.titulo = titulo; this.url = url; this.municipio = municipio;
+            this.fecha = fecha; this.imagen = imagen; this.modalidad = modalidad;
+        }
+    }
+
+    private static final Pattern URL_FONDO_TARJETA = Pattern.compile("url\\(\\s*['\"]?([^'\")\\s]+)");
+    // Disciplinas que MurciaRun no publica (marcha nórdica, baños de invierno).
+    private static final Pattern EXCLUIR_LINEA_SALIDA = Pattern.compile("\\b(nordic|nordica|bano)\\b");
+    // Sedes que Línea de Salida publica pero que están fuera de la Región de Murcia.
+    private static final List<String> SEDES_FUERA_DE_MURCIA = Arrays.asList(
+            "campoamor", "orihuela", "orihuela costa", "pilar de la horadada", "torrevieja",
+            "san miguel de salinas", "alicante", "elche", "almoradi", "guardamar", "albacete");
+    // La tarjeta muestra la pedanía o el barrio; se traduce al municipio para no duplicar
+    // pruebas que otras fuentes publican con el municipio.
+    private static final Map<String, String> MUNICIPIO_POR_LOCALIDAD = new HashMap<String, String>() {{
+        put("vista alegre", "Cartagena");
+        put("alumbres", "Cartagena");
+        put("bolnuevo", "Mazarrón");
+    }};
+
+    static List<TarjetaLinea> leerTarjetasLineaDeSalida(Document doc, LocalDate hoy) {
+        List<TarjetaLinea> resultado = new ArrayList<>();
+        Set<String> vistas = new HashSet<>();
+        // La portada repite cada prueba (carrusel móvil y rejilla): se deduplica por enlace.
+        for (Element tarjeta : doc.select("div.card:has(a[href^=\"/carreras/\"])")) {
+            Element enlace = tarjeta.selectFirst("a[href^=\"/carreras/\"]");
+            Element h3 = tarjeta.selectFirst("h3");
+            if (enlace == null || h3 == null) continue;
+            String url = enlace.absUrl("href");
+            if (url.isEmpty() || !vistas.add(url)) continue;
+
+            String titulo = limpiarTituloCarrera(h3.text());
+            if (!esTituloValido(titulo)) continue;
+            String tituloNormalizado = normalizarTexto(titulo);
+            if (EXCLUIR_LINEA_SALIDA.matcher(tituloNormalizado).find()) continue;
+
+            Element iconoLugar = tarjeta.selectFirst("i.bi-geo-alt-fill");
+            String lugar = iconoLugar != null && iconoLugar.parent() != null ? iconoLugar.parent().text().trim() : "";
+            String lugarNormalizado = normalizarTexto(lugar);
+            if (SEDES_FUERA_DE_MURCIA.contains(lugarNormalizado)) continue;
+            String municipio = MUNICIPIO_POR_LOCALIDAD.getOrDefault(lugarNormalizado, lugar);
+            if (municipio.isEmpty()) municipio = "Región de Murcia";
+
+            Element iconoFecha = tarjeta.selectFirst("i.bi-calendar-week");
+            String textoFecha = iconoFecha != null && iconoFecha.parent() != null ? iconoFecha.parent().text() : "";
+            Matcher fechaM = Pattern.compile("(\\d{2})/(\\d{2})/(\\d{4})").matcher(textoFecha);
+            if (!fechaM.find()) continue;
+            LocalDate fecha;
+            try {
+                fecha = LocalDate.of(Integer.parseInt(fechaM.group(3)), Integer.parseInt(fechaM.group(2)),
+                        Integer.parseInt(fechaM.group(1)));
+            } catch (Exception e) { continue; }
+            if (fecha.isBefore(hoy)) continue;
+
+            Matcher fondo = URL_FONDO_TARJETA.matcher(tarjeta.attr("style"));
+            String imagen = fondo.find() ? fondo.group(1) : null;
+            // Sin cartel, la web muestra una imagen de relleno ("cartel_proximamente.png"): no es un cartel.
+            if (imagen != null && (imagen.toLowerCase(Locale.ROOT).contains("proximamente")
+                    || !esImagenCartelValida(imagen, "cartel " + titulo))) imagen = null;
+
+            resultado.add(new TarjetaLinea(titulo, url, municipio, fecha, imagen,
+                    detectarModalidad(titulo, "Asfalto")));
+        }
+        return resultado;
+    }
+
+    private static final Set<String> PALABRAS_VACIAS_TITULO = new HashSet<>(Arrays.asList(
+            "de", "del", "la", "el", "los", "las", "y", "e", "en", "a", "al", "por", "para", "con",
+            "edicion", "ed", "carrera", "popular", "solidaria", "solidario"));
+
+    static Set<String> palabrasSignificativas(String titulo) {
+        Set<String> palabras = new HashSet<>();
+        for (String t : normalizarTexto(titulo).split("[^a-z0-9]+")) {
+            if (t.length() < 2 || PALABRAS_VACIAS_TITULO.contains(t)
+                    || t.matches("[ivxlcdm]+") || t.matches("\\d{1,4}")) continue;
+            palabras.add(t);
+        }
+        return palabras;
+    }
+
+    // Misma prueba publicada por dos fuentes con nombres algo distintos ("34 Edición Media Maratón ..."
+    // frente a "Media Maratón ..."). La fecha la comprueba quien llama.
+    static boolean esMismaCarrera(String tituloA, String municipioA, String tituloB, String municipioB) {
+        Set<String> a = palabrasSignificativas(tituloA);
+        Set<String> b = palabrasSignificativas(tituloB);
+        if (a.isEmpty() || b.isEmpty()) return false;
+        Set<String> comunes = new HashSet<>(a);
+        comunes.retainAll(b);
+        Set<String> union = new HashSet<>(a);
+        union.addAll(b);
+        double jaccard = (double) comunes.size() / union.size();
+        if (jaccard < 0.6) return false;
+        String mA = normalizarTexto(municipioA), mB = normalizarTexto(municipioB);
+        boolean genericoA = mA.isEmpty() || mA.equals("region de murcia");
+        boolean genericoB = mB.isEmpty() || mB.equals("region de murcia");
+        // Sin sede fiable, solo se fusionan nombres prácticamente idénticos.
+        if (genericoA || genericoB) return jaccard >= 0.75;
+        // Dos pruebas con el mismo nombre en municipios distintos (p. ej. "San Silvestre") son distintas.
+        return mA.equals(mB) || mA.contains(mB) || mB.contains(mA)
+                || normalizarTexto(tituloB).contains(mA) || normalizarTexto(tituloA).contains(mB);
+    }
+
+    // BabelSport publica la misma ficha con y sin "/Reglamento/": es una única prueba.
+    static String normalizarUrlFicha(String href) {
+        if (href == null) return null;
+        return href.replaceFirst("(?i)^(https?://[^/]*babelsport\\.com/evento/[^/]+)/reglamento/?$", "$1/");
+    }
+
+    // Dos fichas con modalidades distintas (p. ej. "Trail" y "Kid Cross" el mismo día y en el mismo
+    // pueblo) son pruebas distintas aunque compartan organizador y parte del nombre.
+    static boolean modalidadesCompatibles(String a, String b) {
+        String x = normalizarTexto(a), y = normalizarTexto(b);
+        return x.isEmpty() || y.isEmpty() || x.equals(y);
+    }
+
+    private static HashMap buscarEventoEquivalente(LinkedHashMap mapaUnico, String titulo,
+                                                   LocalDate fecha, String municipio, String modalidad) {
+        String fechaTexto = fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        for (Object obj : mapaUnico.values()) {
+            HashMap existente = (HashMap) obj;
+            if (!fechaTexto.equals(String.valueOf(existente.get("fecha")))) continue;
+            if (!modalidadesCompatibles(modalidad, String.valueOf(existente.get("modalidad")))) continue;
+            if (esMismaCarrera(titulo, municipio, String.valueOf(existente.get("nombre")),
+                    String.valueOf(existente.get("municipio")))) return existente;
+        }
+        return null;
+    }
+
+    // Pasada final: la misma prueba publicada por dos agendas con nombres distintos se conserva una vez
+    // (se mantiene la ficha de la fuente que se rastrea antes) y se completa su cartel si faltaba.
+    private static int fusionarDuplicadosEntreFuentes(LinkedHashMap mapaUnico) {
+        LinkedHashMap resultado = new LinkedHashMap();
+        int fusionadas = 0;
+        for (Object entrada : mapaUnico.entrySet()) {
+            Map.Entry e = (Map.Entry) entrada;
+            HashMap evento = (HashMap) e.getValue();
+            HashMap previo = null;
+            String fechaTexto = String.valueOf(evento.get("fecha"));
+            for (Object o : resultado.values()) {
+                HashMap k = (HashMap) o;
+                if (!fechaTexto.equals(String.valueOf(k.get("fecha")))) continue;
+                if (fechaTexto.equals("Fecha por confirmar")) continue;
+                if (!modalidadesCompatibles(String.valueOf(evento.get("modalidad")), String.valueOf(k.get("modalidad")))) continue;
+                if (esMismaCarrera(String.valueOf(evento.get("nombre")), String.valueOf(evento.get("municipio")),
+                        String.valueOf(k.get("nombre")), String.valueOf(k.get("municipio")))) { previo = k; break; }
+            }
+            if (previo == null) {
+                resultado.put(e.getKey(), evento);
+                continue;
+            }
+            fusionadas++;
+            Object cartelPrevio = previo.get("imagen");
+            Object cartelNuevo = evento.get("imagen");
+            if (cartelNuevo instanceof String && debeReemplazarCartel(
+                    cartelPrevio instanceof String ? (String) cartelPrevio : null,
+                    (String) cartelNuevo, String.valueOf(previo.get("nombre")))) {
+                previo.put("imagen", cartelNuevo);
+            }
+            System.out.println("DUPLICADO_FINAL -> " + evento.get("nombre") + " [" + evento.get("fuente")
+                    + "] | " + fechaTexto + " | ya existe como: " + previo.get("nombre") + " [" + previo.get("fuente") + "]");
+        }
+        mapaUnico.clear();
+        mapaUnico.putAll(resultado);
+        return fusionadas;
+    }
+
+    private static void rastrearLineaDeSalida(LinkedHashMap mapaUnico, HashMap nombresVistos) {
+        String url = "https://lineadesalida.net/proximas-carreras";
+        LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
+        int antes = mapaUnico.size();
+        int duplicadas = 0;
+        try {
+            Document doc = Jsoup.connect(url)
+                    .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                    .timeout(18000)
+                    .get();
+            for (TarjetaLinea t : leerTarjetasLineaDeSalida(doc, hoy)) {
+                HashMap equivalente = buscarEventoEquivalente(mapaUnico, t.titulo, t.fecha, t.municipio, t.modalidad);
+                if (equivalente != null) {
+                    duplicadas++;
+                    Object cartelActual = equivalente.get("imagen");
+                    String cartelActualTexto = cartelActual instanceof String ? (String) cartelActual : null;
+                    if (t.imagen != null && debeReemplazarCartel(cartelActualTexto, t.imagen, t.titulo)) {
+                        equivalente.put("imagen", t.imagen);
+                    }
+                    System.out.println("DUPLICADO_FUENTE -> " + t.titulo + " | " + t.fecha
+                            + " | ya existe como: " + equivalente.get("nombre") + " [" + equivalente.get("fuente") + "]");
+                    continue;
+                }
+                registrarCarrera(mapaUnico, nombresVistos, t.titulo, t.url, "Línea de Salida",
+                        t.municipio, t.fecha, t.modalidad, t.imagen);
+            }
+            System.out.println("OK -> Línea de Salida añadió " + (mapaUnico.size() - antes)
+                    + " carreras (" + duplicadas + " ya estaban en otras fuentes).");
+        } catch (Exception e) {
+            System.out.println("Aviso Línea de Salida: " + e.getMessage());
+        }
     }
 
     private static void rastrearCalendarioFTRM(LinkedHashMap mapaUnico, HashMap nombresVistos) {
@@ -1214,7 +1427,10 @@ public class Main {
                         System.out.println("ALCANZA_EVENTO_OMITIDO_SIN_FICHA -> " + titulo);
                         continue;
                     }
-                    LocalDate fechaDetalle = parsearFecha(textoDetalle, hoy);
+                    // La fecha de la tarjeta del calendario es la oficial. Leerla del texto de la ficha
+                    // devolvía a veces otra fecha (cierre de inscripciones, entrega de dorsales...).
+                    LocalDate fechaTarjeta = fechaTarjetaAlcanza(a);
+                    LocalDate fechaDetalle = fechaTarjeta != null ? fechaTarjeta : parsearFecha(textoDetalle, hoy);
                     String municipioDetalle = obtenerMunicipioDetalle(href);
                     if (fechaDetalle == null || fechaDetalle.isBefore(hoy)
                             || municipioDetalle.equals("Región de Murcia")) {
@@ -1253,6 +1469,7 @@ public class Main {
 
                 // La modalidad se decide por el título, no por el texto de una tarjeta compartida.
                 String modalidad = detectarModalidad(titulo, modalidadPorDefecto);
+                if (fuente.equals("Alcanza Tu Meta")) modalidad = modalidadTarjetaAlcanza(a, modalidad);
                 String imagen = null;
                 // Mantener la recuperación de carteles sin reutilizar imágenes de contenedores generales.
                 if (detallesConsultados < 45) {
@@ -1273,6 +1490,35 @@ public class Main {
         }
     }
 
+
+    // Tarjeta del calendario de Alcanza Tu Meta: <article class="atmc-card" data-modality="...">
+    // con <time datetime="AAAA-MM-DD">. Ambos datos los publica la propia organización.
+    static LocalDate fechaTarjetaAlcanza(Element enlace) {
+        Element tarjeta = enlace == null ? null : enlace.closest("article.atmc-card");
+        if (tarjeta == null) return null;
+        Element tiempo = tarjeta.selectFirst("time[datetime]");
+        if (tiempo == null) return null;
+        try {
+            return LocalDate.parse(tiempo.attr("datetime").trim());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    static String modalidadTarjetaAlcanza(Element enlace, String porTitulo) {
+        Element tarjeta = enlace == null ? null : enlace.closest("article.atmc-card");
+        if (tarjeta == null) return porTitulo;
+        switch (normalizarTexto(tarjeta.attr("data-modality"))) {
+            case "trail running": return "Trail";
+            case "senderismo": return "Senderismo";
+            case "campo a traves": return "Campo a través";
+            case "running":
+                // Running puede ser también una prueba multideporte o de agua si el título lo dice.
+                if (Arrays.asList("Triatlón", "Duatlón", "Acuatlón", "Natación").contains(porTitulo)) return porTitulo;
+                return "Asfalto";
+            default: return porTitulo;
+        }
+    }
 
     // Identidad compartida para deduplicación y persistencia: nombre + fecha + municipio.
     static String construirClaveEvento(String nombre, LocalDate fecha, String municipio) {
@@ -1362,6 +1608,7 @@ public class Main {
             System.out.println("EVENTO_FUERA_DE_MURCIA_OMITIDO -> " + titulo);
             return;
         }
+        href = normalizarUrlFicha(href);
         municipio = corregirMunicipioEvento(titulo, municipio);
         if (mapaUnico.containsKey(href)) {
             // Si dos calendarios publican el mismo enlace, conservar la ficha y completar ciudad/cartel
@@ -1608,7 +1855,8 @@ public class Main {
                 || normalizada.equals("cruzando la meta")
                 || normalizada.equals("dorsal21")
                 || normalizada.equals("chiplevante")
-                || normalizada.equals("maraton murcia");
+                || normalizada.equals("maraton murcia")
+                || normalizada.equals("linea de salida");
     }
 
     private static boolean esTituloValido(String titulo) {
@@ -1849,8 +2097,8 @@ public class Main {
         {"MTB", Pattern.compile("\\b(mtb|btt|xcm|xco|mountain bike|bicicleta de montana)\\b")},
         // "carretera" ya no basta: muchas carreras a pie salen "por carretera".
         {"Ciclismo de carretera", Pattern.compile("\\b(ciclismo|ciclista|ciclistas|cicloturista|cicloturistas|ciclocross|ciclosportiva|criterium|vuelta ciclista|gran fondo)\\b")},
-        {"Campo a través", Pattern.compile("\\b(campo a traves|cross country|cross)\\b")},
         {"Trail", Pattern.compile("\\b(trail|montana|cxm|kilometro vertical|kv)\\b")},
+        {"Campo a través", Pattern.compile("\\b(campo a traves|cross country|cross)\\b")},
         {"Senderismo", Pattern.compile("\\b(senderismo|ruta senderista|marcha senderista|caminata)\\b")},
         {"Atletismo", Pattern.compile("\\b(atletismo|pista)\\b")}
     };

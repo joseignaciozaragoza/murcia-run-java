@@ -223,4 +223,10 @@ class EventIdentityTest {
                 "https://ejemplo.es/uploads/Cartel/catalogo-carrera.jpg", "cartel Carrera del Catálogo"));
         assertFalse(Main.esImagenCartelValida("https://ejemplo.es/assets/logo-evento.png", ""));
     }
+
+    @Test
+    void crossTrailEsTrail() {
+        assertEquals("Trail", Main.detectarModalidad("XIII Cross-Trail Calas de Bolnuevo", "Asfalto"));
+        assertEquals("Campo a través", Main.detectarModalidad("XVIII Cross de Navidad de la Armada", "Asfalto"));
+    }
 }

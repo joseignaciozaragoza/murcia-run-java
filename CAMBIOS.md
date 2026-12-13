@@ -1,3 +1,11 @@
+## 2026-12-13 · Nueva fuente Línea de Salida y corrección de fechas y duplicados
+
+- Nueva fuente: Línea de Salida (lineadesalida.net/proximas-carreras). Lee título, sede, fecha, cartel y ficha de cada prueba; excluye marcha nórdica, baños de invierno y sedes fuera de la Región de Murcia; ignora la imagen de relleno "cartel próximamente".
+- Alcanza Tu Meta: la fecha y la disciplina se toman de la tarjeta del calendario (`time[datetime]` y `data-modality`). Antes se leía la fecha del texto de la ficha y 13 de 31 pruebas salían con una fecha equivocada (por ejemplo la San Silvestre de Cartagena: 21/12 en lugar de 31/12).
+- Duplicados: se fusiona la misma prueba publicada por dos agendas con nombres algo distintos (misma fecha, sede compatible, nombre y modalidad coincidentes); BabelSport con y sin `/Reglamento/` es una sola ficha.
+- App: dos documentos con el mismo nombre y la misma ficha se muestran como un único evento, con la fecha de la lectura más reciente.
+- Nota: el scraper no borra documentos de Firestore; los antiguos con fecha errónea siguen almacenados, pero la app los oculta al coincidir ficha y nombre.
+
 ## 2026-12-10 · Carteles y clasificación de disciplinas
 
 - App: nueva categoría Natación; la disciplina se decide por modalidad y nombre (palabras completas), la descripción solo cuenta para triatlón, duatlón, acuatlón, natación y trail; "carretera" ya no implica ciclismo; "ciclocross" pasa a ciclismo.

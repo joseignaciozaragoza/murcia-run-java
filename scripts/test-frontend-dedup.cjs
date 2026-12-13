@@ -178,6 +178,16 @@ assert.match(html, /referrerpolicy="no-referrer"/, 'Las imágenes deben evitar b
 }
 
 {
+  const vieja = event({ id: 'fecha-erronea', date: '2026-12-21', updatedAt: '2026-12-10T09:58:00.000Z' });
+  const nueva = event({ id: 'fecha-corregida', date: '2026-12-31', updatedAt: '2026-12-13T09:00:00.000Z' });
+  for (const orden of [[vieja, nueva], [nueva, vieja]]) {
+    const result = deduplicateLoadedEvents(orden);
+    assert.equal(result.length, 1, 'La misma ficha con una fecha antigua errónea no debe aparecer duplicada');
+    assert.equal(result[0].date, '2026-12-31', 'Debe prevalecer la fecha de la lectura más reciente');
+  }
+}
+
+{
   const result = deduplicateLoadedEvents([
     event({ id: 'sin-sede-a', city: '' }),
     event({ id: 'sin-sede-b', city: '' })
