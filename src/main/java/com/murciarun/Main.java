@@ -764,7 +764,9 @@ public class Main {
 
             Matcher fondo = URL_FONDO_TARJETA.matcher(tarjeta.attr("style"));
             String imagen = fondo.find() ? fondo.group(1) : null;
-            if (imagen != null && !esImagenCartelValida(imagen, "cartel " + titulo)) imagen = null;
+            // Sin cartel, la web muestra una imagen de relleno ("cartel_proximamente.png"): no es un cartel.
+            if (imagen != null && (imagen.toLowerCase(Locale.ROOT).contains("proximamente")
+                    || !esImagenCartelValida(imagen, "cartel " + titulo))) imagen = null;
 
             resultado.add(new TarjetaLinea(titulo, url, municipio, fecha, imagen,
                     detectarModalidad(titulo, "Asfalto")));

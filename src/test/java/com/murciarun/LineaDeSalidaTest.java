@@ -34,8 +34,14 @@ class LineaDeSalidaTest {
         for (Main.TarjetaLinea t : tarjetas) {
             assertTrue(urls.add(t.url), "enlace repetido: " + t.url);
             assertTrue(t.url.startsWith("https://lineadesalida.net/carreras/"), t.url);
-            assertNotNull(t.imagen, "sin cartel: " + t.titulo);
-            assertTrue(t.imagen.startsWith("https://lineadesalida.net/storage/miniaturas/"), t.imagen);
+            if (t.titulo.contains("Ruta 091")) {
+                // La web muestra una imagen de relleno ("cartel próximamente"): no se guarda como cartel.
+                assertNull(t.imagen, "relleno guardado como cartel");
+            } else {
+                assertNotNull(t.imagen, "sin cartel: " + t.titulo);
+                assertTrue(t.imagen.startsWith("https://lineadesalida.net/storage/miniaturas/"), t.imagen);
+                assertFalse(t.imagen.contains("proximamente"), t.imagen);
+            }
             assertFalse(t.titulo.contains("Nordic"));
             assertFalse(t.titulo.contains("Baño"));
             assertFalse(t.titulo.contains("Campoamor"));
