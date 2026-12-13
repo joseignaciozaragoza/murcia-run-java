@@ -1371,7 +1371,10 @@ public class Main {
                         System.out.println("ALCANZA_EVENTO_OMITIDO_SIN_FICHA -> " + titulo);
                         continue;
                     }
-                    LocalDate fechaDetalle = parsearFecha(textoDetalle, hoy);
+                    // La fecha de la tarjeta del calendario es la oficial. Leerla del texto de la ficha
+                    // devolvía a veces otra fecha (cierre de inscripciones, entrega de dorsales...).
+                    LocalDate fechaTarjeta = fechaTarjetaAlcanza(a);
+                    LocalDate fechaDetalle = fechaTarjeta != null ? fechaTarjeta : parsearFecha(textoDetalle, hoy);
                     String municipioDetalle = obtenerMunicipioDetalle(href);
                     if (fechaDetalle == null || fechaDetalle.isBefore(hoy)
                             || municipioDetalle.equals("Región de Murcia")) {
@@ -1410,6 +1413,7 @@ public class Main {
 
                 // La modalidad se decide por el título, no por el texto de una tarjeta compartida.
                 String modalidad = detectarModalidad(titulo, modalidadPorDefecto);
+                if (fuente.equals("Alcanza Tu Meta")) modalidad = modalidadTarjetaAlcanza(a, modalidad);
                 String imagen = null;
                 // Mantener la recuperación de carteles sin reutilizar imágenes de contenedores generales.
                 if (detallesConsultados < 45) {
@@ -1430,6 +1434,35 @@ public class Main {
         }
     }
 
+
+    // Tarjeta del calendario de Alcanza Tu Meta: <article class="atmc-card" data-modality="...">
+    // con <time datetime="AAAA-MM-DD">. Ambos datos los publica la propia organización.
+    static LocalDate fechaTarjetaAlcanza(Element enlace) {
+        Element tarjeta = enlace == null ? null : enlace.closest("article.atmc-card");
+        if (tarjeta == null) return null;
+        Element tiempo = tarjeta.selectFirst("time[datetime]");
+        if (tiempo == null) return null;
+        try {
+            return LocalDate.parse(tiempo.attr("datetime").trim());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    static String modalidadTarjetaAlcanza(Element enlace, String porTitulo) {
+        Element tarjeta = enlace == null ? null : enlace.closest("article.atmc-card");
+        if (tarjeta == null) return porTitulo;
+        switch (normalizarTexto(tarjeta.attr("data-modality"))) {
+            case "trail running": return "Trail";
+            case "senderismo": return "Senderismo";
+            case "campo a traves": return "Campo a través";
+            case "running":
+                // Running puede ser también una prueba multideporte o de agua si el título lo dice.
+                if (Arrays.asList("Triatlón", "Duatlón", "Acuatlón", "Natación").contains(porTitulo)) return porTitulo;
+                return "Asfalto";
+            default: return porTitulo;
+        }
+    }
 
     // Identidad compartida para deduplicación y persistencia: nombre + fecha + municipio.
     static String construirClaveEvento(String nombre, LocalDate fecha, String municipio) {
