@@ -97,4 +97,20 @@ class LineaDeSalidaTest {
         assertFalse(Main.esMismaCarrera("ANIMAL 5K y 10K Academia General del Aire 2027", "San Javier",
                 "FloraRun 2027", "Cieza"));
     }
+
+    @Test
+    void mismoNombreEnOtroMunicipioNoSeFusiona() {
+        assertFalse(Main.esMismaCarrera("Carrera de Navidad", "Lorca", "Carrera de Navidad", "Cieza"));
+        assertTrue(Main.esMismaCarrera("Carrera de Navidad", "Lorca", "Carrera de Navidad", "Lorca"));
+    }
+
+    @Test
+    void laFichaDeBabelSportConYSinReglamentoEsLaMisma() {
+        assertEquals("https://www.babelsport.com/evento/santa-cruz-2026/",
+                Main.normalizarUrlFicha("https://www.babelsport.com/evento/santa-cruz-2026/Reglamento/"));
+        assertEquals("https://www.babelsport.com/evento/santa-cruz-2026/",
+                Main.normalizarUrlFicha("https://www.babelsport.com/evento/santa-cruz-2026/"));
+        assertEquals("https://lineadesalida.net/carreras/x/reglamento",
+                Main.normalizarUrlFicha("https://lineadesalida.net/carreras/x/reglamento"));
+    }
 }

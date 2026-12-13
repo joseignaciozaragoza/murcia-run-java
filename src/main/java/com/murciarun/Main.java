@@ -799,14 +799,21 @@ public class Main {
         Set<String> union = new HashSet<>(a);
         union.addAll(b);
         double jaccard = (double) comunes.size() / union.size();
-        if (jaccard >= 0.75) return true;
         if (jaccard < 0.5) return false;
         String mA = normalizarTexto(municipioA), mB = normalizarTexto(municipioB);
         boolean genericoA = mA.isEmpty() || mA.equals("region de murcia");
         boolean genericoB = mB.isEmpty() || mB.equals("region de murcia");
-        if (genericoA || genericoB) return true;
+        // Sin sede fiable, solo se fusionan nombres prácticamente idénticos.
+        if (genericoA || genericoB) return jaccard >= 0.75;
+        // Dos pruebas con el mismo nombre en municipios distintos (p. ej. "San Silvestre") son distintas.
         return mA.equals(mB) || mA.contains(mB) || mB.contains(mA)
                 || normalizarTexto(tituloB).contains(mA) || normalizarTexto(tituloA).contains(mB);
+    }
+
+    // BabelSport publica la misma ficha con y sin "/Reglamento/": es una única prueba.
+    static String normalizarUrlFicha(String href) {
+        if (href == null) return null;
+        return href.replaceFirst("(?i)^(https?://[^/]*babelsport\\.com/evento/[^/]+)/reglamento/?$", "$1/");
     }
 
     private static HashMap buscarEventoEquivalente(LinkedHashMap mapaUnico, String titulo,
@@ -1552,6 +1559,7 @@ public class Main {
             System.out.println("EVENTO_FUERA_DE_MURCIA_OMITIDO -> " + titulo);
             return;
         }
+        href = normalizarUrlFicha(href);
         municipio = corregirMunicipioEvento(titulo, municipio);
         if (mapaUnico.containsKey(href)) {
             // Si dos calendarios publican el mismo enlace, conservar la ficha y completar ciudad/cartel
