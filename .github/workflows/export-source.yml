@@ -1,0 +1,47 @@
+name: Exportar proyecto completo MurciaRun
+
+on:
+  push:
+    branches:
+      - backup/full-project-2026-12-18
+
+permissions:
+  contents: read
+
+jobs:
+  export-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código exacto de esta rama
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Crear ZIP completo del código fuente
+        shell: bash
+        run: |
+          mkdir -p export
+          cat > export/LEEME-COPIA.txt <<'EOF'
+          COPIA COMPLETA DEL PROYECTO MURCIARUN
+          =====================================
+          Repositorio: joseignaciozaragoza/murcia-run-java
+          Rama base: main
+          Esta copia contiene los archivos versionados del repositorio en el commit
+          de origen, más este procedimiento temporal de exportación.
+          No contiene credenciales ni secretos de GitHub/Firebase.
+          Para clonar el historial Git completo, usa:
+          git clone https://github.com/joseignaciozaragoza/murcia-run-java.git
+          EOF
+          git archive --format=tar HEAD | tar -xf - -C export
+          cd export
+          zip -qr ../MurciaRun-proyecto-completo.zip .
+          cd ..
+          sha256sum MurciaRun-proyecto-completo.zip > MurciaRun-proyecto-completo.sha256
+      - name: Publicar ZIP como artefacto descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: MurciaRun-proyecto-completo
+          path: |
+            MurciaRun-proyecto-completo.zip
+            MurciaRun-proyecto-completo.sha256
+          if-no-files-found: error
+          retention-days: 30
