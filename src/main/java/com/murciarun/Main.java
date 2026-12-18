@@ -1493,8 +1493,22 @@ public class Main {
 
     // Tarjeta del calendario de Alcanza Tu Meta: <article class="atmc-card" data-modality="...">
     // con <time datetime="AAAA-MM-DD">. Ambos datos los publica la propia organización.
+    // Las pruebas destacadas aparecen también en un carrusel superior (section.atmc-hero) fuera de
+    // la tarjeta: si el enlace no está dentro de una, se busca la tarjeta que enlaza a la misma ficha.
+    static Element tarjetaAlcanza(Element enlace) {
+        if (enlace == null) return null;
+        Element tarjeta = enlace.closest("article.atmc-card");
+        if (tarjeta != null) return tarjeta;
+        String destino = enlace.absUrl("href");
+        if (destino.isEmpty() || enlace.ownerDocument() == null) return null;
+        for (Element candidato : enlace.ownerDocument().select("article.atmc-card a[href]")) {
+            if (destino.equals(candidato.absUrl("href"))) return candidato.closest("article.atmc-card");
+        }
+        return null;
+    }
+
     static LocalDate fechaTarjetaAlcanza(Element enlace) {
-        Element tarjeta = enlace == null ? null : enlace.closest("article.atmc-card");
+        Element tarjeta = tarjetaAlcanza(enlace);
         if (tarjeta == null) return null;
         Element tiempo = tarjeta.selectFirst("time[datetime]");
         if (tiempo == null) return null;
@@ -1506,7 +1520,7 @@ public class Main {
     }
 
     static String modalidadTarjetaAlcanza(Element enlace, String porTitulo) {
-        Element tarjeta = enlace == null ? null : enlace.closest("article.atmc-card");
+        Element tarjeta = tarjetaAlcanza(enlace);
         if (tarjeta == null) return porTitulo;
         switch (normalizarTexto(tarjeta.attr("data-modality"))) {
             case "trail running": return "Trail";

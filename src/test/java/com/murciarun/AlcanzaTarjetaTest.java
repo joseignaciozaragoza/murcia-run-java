@@ -60,4 +60,22 @@ class AlcanzaTarjetaTest {
         assertEquals("Senderismo", Main.modalidadTarjetaAlcanza(
                 enlace(doc, "X Caminata Solidaria Contra el Cáncer Cieza 2026"), "Asfalto"));
     }
+
+    @Test
+    void laPruebaDestacadaEnElCarruselTomaLaFechaDeSuTarjeta() throws Exception {
+        Document doc;
+        try (InputStream in = AlcanzaTarjetaTest.class.getResourceAsStream("/alcanza-calendario-destacadas.html")) {
+            assertNotNull(in);
+            doc = Jsoup.parse(in, "UTF-8", "https://www.alcanzatumeta.es/");
+        }
+        // El primer enlace de estas pruebas está en section.atmc-hero, fuera de la tarjeta.
+        Element pliego = doc.selectFirst("a[href$=san-silvestre-trail-de-pliego-2026]");
+        assertNotNull(pliego);
+        assertNull(pliego.closest("article.atmc-card"));
+        assertEquals(LocalDate.of(2026, 12, 26), Main.fechaTarjetaAlcanza(pliego));
+        assertEquals("Trail", Main.modalidadTarjetaAlcanza(pliego, "Asfalto"));
+        Element dragon = doc.selectFirst("a[href$=xiii-san-jorge-dragon-trail]");
+        assertNotNull(dragon);
+        assertEquals(LocalDate.of(2027, 2, 14), Main.fechaTarjetaAlcanza(dragon));
+    }
 }
