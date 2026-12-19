@@ -94,7 +94,15 @@ jobs:
 
       - name: Compilar APK de prueba y Android App Bundle
         working-directory: android
-        run: ./gradlew --no-daemon clean assembleDebug bundleRelease
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon clean assembleDebug bundleRelease > ../gradle.log 2>&1
+          CODIGO=$?
+          if [ $CODIGO -ne 0 ]; then
+            grep -E "error:|FAILED|What went wrong|Caused by|Execution failed|not found|Could not" ../gradle.log | head -25 | while read -r l; do echo "::error::${l}"; done
+          fi
+          exit $CODIGO
 
       - name: Firmar el AAB con la clave de subida
         id: firma
