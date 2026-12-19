@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: murciarun-android-build
@@ -78,6 +78,14 @@ jobs:
             sed -i -E "s/versionName ['\"]1\.0['\"]/versionName '1.0.0'/" "$GRADLE_FILE"
           fi
 
+      - name: Fijar código de versión creciente para Google Play
+        shell: bash
+        run: |
+          GRADLE_FILE="android/app/build.gradle"
+          CODE=$((1000 + GITHUB_RUN_NUMBER))
+          sed -i -E "s/versionCode [0-9]+/versionCode ${CODE}/" "$GRADLE_FILE"
+          grep -n "versionCode\|versionName" "$GRADLE_FILE"
+
       - name: Comprobar identificador y nivel de API
         shell: bash
         run: |
@@ -87,6 +95,27 @@ jobs:
       - name: Compilar APK de prueba y Android App Bundle
         working-directory: android
         run: ./gradlew --no-daemon clean assembleDebug bundleRelease
+
+      - name: Firmar el AAB con la clave de subida
+        id: firma
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "Sin clave de firma en los secretos: el AAB queda sin firmar."
+            echo "firmado=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass "$KS_PASS" -keypass "$KS_PASS" \
+            -sigalg SHA256withRSA -digestalg SHA-256 "$AAB" "$KS_ALIAS"
+          jarsigner -verify -certs "$AAB" | tail -3
+          rm -f "$RUNNER_TEMP/upload.jks"
+          echo "firmado=si" >> "$GITHUB_OUTPUT"
 
       - name: Empaquetar proyecto Android para Android Studio
         run: zip -qr MurciaRun-Android-Studio.zip android public assets package.json package-lock.json capacitor.config.ts
@@ -101,3 +130,13 @@ jobs:
             MurciaRun-Android-Studio.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Guardar el AAB firmado en un borrador de release (solo ejecución manual)
+        if: github.event_name == 'workflow_dispatch' && steps.firma.outputs.firmado == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/bundle/release/app-release.aab MurciaRun-release.aab
+          gh release create "aab-${GITHUB_RUN_NUMBER}" MurciaRun-release.aab --draft \
+            --title "AAB firmado para Google Play (ejecución ${GITHUB_RUN_NUMBER})" \
+            --notes "Android App Bundle firmado con la clave de subida. Borrador: no es público."
