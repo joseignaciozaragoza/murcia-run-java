@@ -142,7 +142,7 @@ jobs:
           fi
           exit $CODIGO
 
-      - name: Firmar el AAB con la clave de subida
+      - name: Firmar y validar el AAB con la clave de subida MurciaRun
         id: firma
         shell: bash
         env:
@@ -150,18 +150,43 @@ jobs:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          if [ -z "$KS_B64" ]; then
-            echo "Sin clave de firma en los secretos: el AAB queda sin firmar."
-            echo "firmado=no" >> "$GITHUB_OUTPUT"
-            exit 0
+          set -euo pipefail
+          EXPECTED_SHA1="7B:98:7F:FC:80:2D:B4:27:B7:6B:20:8F:47:56:98:8E:F3:3B:EB:22"
+          normalize_sha1() {
+            printf '%s' "$1" | tr -d ' :\r\n' | tr '[:lower:]' '[:upper:]'
+          }
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ] || [ -z "$KS_ALIAS" ]; then
+            echo "::error::Faltan los secretos ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD o ANDROID_KEY_ALIAS."
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/murciarun-upload.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf '%s' "$KS_B64" | base64 --decode > "$KEYSTORE"
+          KEY_SHA1="$(keytool -list -v -keystore "$KEYSTORE" -storepass "$KS_PASS" -alias "$KS_ALIAS" | awk -F': ' '/SHA1:/{print $2; exit}')"
+          if [ -z "$KEY_SHA1" ]; then
+            echo "::error::No se ha podido leer el certificado de la clave configurada."
+            exit 1
+          fi
+          if [ "$(normalize_sha1 "$KEY_SHA1")" != "$(normalize_sha1 "$EXPECTED_SHA1")" ]; then
+            echo "::error::La clave de GitHub no es la clave aprobada para MurciaRun."
+            echo "::error::Esperada: $EXPECTED_SHA1"
+            echo "::error::Configurada: $KEY_SHA1"
+            exit 1
           fi
           AAB="android/app/build/outputs/bundle/release/app-release.aab"
-          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
-          jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass "$KS_PASS" -keypass "$KS_PASS" \
+          jarsigner -keystore "$KEYSTORE" -storepass "$KS_PASS" -keypass "$KS_PASS" \
             -sigalg SHA256withRSA -digestalg SHA-256 "$AAB" "$KS_ALIAS"
-          jarsigner -verify -certs "$AAB" | tail -3
-          rm -f "$RUNNER_TEMP/upload.jks"
+          SIGNED_SHA1="$(keytool -printcert -jarfile "$AAB" | awk -F': ' '/SHA1:/{print $2; exit}')"
+          if [ "$(normalize_sha1 "$SIGNED_SHA1")" != "$(normalize_sha1 "$EXPECTED_SHA1")" ]; then
+            echo "::error::El AAB final no ha quedado firmado con el certificado correcto."
+            echo "::error::Esperada: $EXPECTED_SHA1"
+            echo "::error::Obtenida: $SIGNED_SHA1"
+            exit 1
+          fi
+          jarsigner -verify -certs "$AAB" >/dev/null
+          echo "AAB firmado y validado. SHA1: $SIGNED_SHA1"
           echo "firmado=si" >> "$GITHUB_OUTPUT"
+          echo "sha1=$SIGNED_SHA1" >> "$GITHUB_OUTPUT"
 
       - name: Preparar instrucciones para abrir el proyecto en Windows
         shell: bash
