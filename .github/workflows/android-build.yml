@@ -163,8 +163,65 @@ jobs:
           rm -f "$RUNNER_TEMP/upload.jks"
           echo "firmado=si" >> "$GITHUB_OUTPUT"
 
-      - name: Empaquetar proyecto Android para Android Studio
-        run: zip -qr MurciaRun-Android-Studio.zip android public assets package.json package-lock.json capacitor.config.ts
+      - name: Preparar instrucciones para abrir el proyecto en Windows
+        shell: bash
+        run: |
+          cat > PREPARAR-ANDROID.bat <<'EOF'
+          @echo off
+          setlocal
+          cd /d "%~dp0"
+          echo ==========================================
+          echo   PREPARAR MURCIARUN PARA ANDROID STUDIO
+          echo ==========================================
+          where node >nul 2>nul
+          if errorlevel 1 (
+            echo ERROR: No se encuentra Node.js.
+            echo Instala Node.js 22 LTS desde https://nodejs.org/
+            pause
+            exit /b 1
+          )
+          echo.
+          echo [1/2] Instalando dependencias de Capacitor...
+          call npm install
+          if errorlevel 1 (
+            echo ERROR instalando dependencias.
+            pause
+            exit /b 1
+          )
+          echo.
+          echo [2/2] Sincronizando Android...
+          call npx cap sync android
+          if errorlevel 1 (
+            echo ERROR sincronizando Capacitor.
+            pause
+            exit /b 1
+          )
+          echo.
+          echo PROYECTO PREPARADO.
+          echo Ahora abre la carpeta android desde Android Studio.
+          pause
+          EOF
+          cat > LEEME-ANDROID.txt <<'EOF'
+          MURCIARUN - PROYECTO ANDROID STUDIO
+
+          IMPORTANTE: No abras Android Studio antes de preparar el proyecto.
+
+          1. Instala Node.js 22 LTS: https://nodejs.org/
+          2. Ejecuta PREPARAR-ANDROID.bat (doble clic).
+          3. Espera a que termine npm install y npx cap sync android.
+          4. Abre Android Studio y selecciona la carpeta android.
+          5. Espera a que Gradle sincronice y después genera el AAB.
+
+          El error "No matching variant of project :capacitor-android"
+          aparece cuando Gradle no encuentra las dependencias nativas de
+          Capacitor en node_modules. El paso 2 las instala y sincroniza.
+
+          Requisitos: Node.js 22, Android Studio, Android SDK 36 y JDK 21.
+          La clave privada de firma no se incluye en este ZIP.
+          EOF
+
+      - name: Empaquetar proyecto Android preparado para Android Studio
+        run: zip -qr MurciaRun-Android-Studio.zip android public assets package.json package-lock.json capacitor.config.ts PREPARAR-ANDROID.bat LEEME-ANDROID.txt
 
       - name: Publicar artefactos de compilación
         uses: actions/upload-artifact@v4
