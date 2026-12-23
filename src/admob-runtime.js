@@ -7,5 +7,6 @@ export {
   BannerAdPosition,
   BannerAdSize,
   NativeAdFeed,
+  NativeAdPluginEvents,
   NativeAdTemplate
 } from '@capacitor-community/admob';
