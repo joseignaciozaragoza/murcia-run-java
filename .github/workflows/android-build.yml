@@ -162,9 +162,16 @@ jobs:
           KEYSTORE="$RUNNER_TEMP/murciarun-upload.jks"
           trap 'rm -f "$KEYSTORE"' EXIT
           printf '%s' "$KS_B64" | base64 --decode > "$KEYSTORE"
-          KEY_SHA1="$(keytool -list -v -keystore "$KEYSTORE" -storepass "$KS_PASS" -alias "$KS_ALIAS" | awk -F': ' '/SHA1:/{print $2; exit}')"
+          KEYTOOL_LOG="$RUNNER_TEMP/keytool-check.log"
+          if ! keytool -list -v -keystore "$KEYSTORE" -storepass "$KS_PASS" -alias "$KS_ALIAS" > "$KEYTOOL_LOG" 2>&1; then
+            echo "::error::No se ha podido abrir el JKS con el alias y la contraseña configurados."
+            sed -E 's/(password|storepass|keypass)[^[:cntrl:]]*/[dato oculto]/Ig' "$KEYTOOL_LOG" | tail -20
+            exit 1
+          fi
+          KEY_SHA1="$(awk -F': ' '/SHA1:/{print $2; exit}' "$KEYTOOL_LOG")"
           if [ -z "$KEY_SHA1" ]; then
-            echo "::error::No se ha podido leer el certificado de la clave configurada."
+            echo "::error::El JKS se ha abierto, pero no se ha podido extraer su huella SHA-1."
+            tail -30 "$KEYTOOL_LOG"
             exit 1
           fi
           if [ "$(normalize_sha1 "$KEY_SHA1")" != "$(normalize_sha1 "$EXPECTED_SHA1")" ]; then
