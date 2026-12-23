@@ -151,7 +151,7 @@ jobs:
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          EXPECTED_SHA1="7B:98:7F:FC:80:2D:B4:27:B7:6B:20:8F:47:56:98:8E:F3:3B:EB:22"
+          EXPECTED_SHA1="D7:92:DF:98:37:E5:99:00:C1:27:E3:DD:0B:25:14:61:1F:41:39:3A"
           normalize_sha1() {
             printf '%s' "$1" | tr -d ' :\r\n' | tr '[:lower:]' '[:upper:]'
           }
