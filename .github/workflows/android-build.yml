@@ -8,6 +8,7 @@ on:
       - 'capacitor.config.ts'
       - 'assets/**'
       - 'public/**'
+      - 'src/**'
       - '.github/workflows/android-build.yml'
   push:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - 'capacitor.config.ts'
       - 'assets/**'
       - 'public/**'
+      - 'src/**'
       - '.github/workflows/android-build.yml'
   workflow_dispatch:
 
@@ -57,8 +59,33 @@ jobs:
       - name: Instalar dependencias web y Capacitor
         run: npm install --no-audit --no-fund
 
+      - name: Preparar módulo AdMob para Android
+        run: npm run build:admob
+
       - name: Crear plataforma Android
         run: npx cap add android
+
+      - name: Configurar identificador de aplicación de AdMob
+        shell: bash
+        run: |
+          set -euo pipefail
+          STRINGS="android/app/src/main/res/values/strings.xml"
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q 'name="admob_app_id"' "$STRINGS"; then
+            sed -i 's#</resources>#    <string name="admob_app_id">ca-app-pub-8165768684421783~6395754357</string>\n</resources>#' "$STRINGS"
+          fi
+          if ! grep -q 'com.google.android.gms.ads.APPLICATION_ID' "$MANIFEST"; then
+            python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text(encoding="utf-8")
+          marker = "</application>"
+          metadata = '        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="@string/admob_app_id" />\n'
+          if marker not in source:
+              raise SystemExit("No se encontró el cierre de application en AndroidManifest.xml")
+          manifest.write_text(source.replace(marker, metadata + marker, 1), encoding="utf-8")
+          PY
+          fi
 
       - name: Activar modo inmersivo a pantalla completa
         shell: bash
@@ -129,6 +156,8 @@ jobs:
         run: |
           grep -q "com.murciarun.myapp" android/app/build.gradle
           grep -q "targetSdkVersion = 36" android/variables.gradle
+          grep -q "ca-app-pub-8165768684421783~6395754357" android/app/src/main/res/values/strings.xml
+          grep -q "com.google.android.gms.ads.APPLICATION_ID" android/app/src/main/AndroidManifest.xml
 
       - name: Compilar APK de prueba y Android App Bundle
         working-directory: android
