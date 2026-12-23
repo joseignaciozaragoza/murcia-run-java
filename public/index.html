@@ -180,6 +180,7 @@
     .event-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
     .event-card { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 19px; background: var(--surface); box-shadow: 0 4px 15px rgba(20,43,42,.025); transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
     .native-ad-slot { grid-column: 1 / -1; display: block; position: relative; width: min(100%, 640px); height: 320px; min-height: 320px; margin: 4px auto; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #fff; }
+    .native-ad-slot[hidden] { display: none !important; }
     .native-ad-label { position: absolute; top: 9px; left: 12px; z-index: 0; color: #89948a; font-size: 10px; font-weight: 700; }
     .event-card:hover { transform: translateY(-3px); border-color: #d8e4d4; box-shadow: var(--shadow); }
     .event-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
@@ -840,6 +841,8 @@
     let bannerCreated = false;
     let bannerVisible = false;
     let bannerMargin = 70;
+    let bannerListenersRegistered = false;
+    let bannerRetryUsed = false;
     let nativeFeed = null;
     let nativeFeedGeneration = 0;
 
@@ -1011,9 +1014,9 @@
       try {
         const feed = await admobApi.NativeAdFeed.create({
           feedId: 'murciarun-events',
-          ...(ADMOB_CONFIG.useTestAds ? { isTesting: true } : { adId: ADMOB_CONFIG.nativeAdUnitId }),
+          adId: ADMOB_CONFIG.nativeAdUnitId,
           template: admobApi.NativeAdTemplate.Medium,
-          // Recorta el anuncio para que nunca invada la cabecera ni la navegación inferior.
+          // Mantiene los anuncios dentro del área visible entre cabecera y navegación inferior.
           visibleArea: () => {
             const headerBottom = document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? 0;
             const bottomNav = document.querySelector('.bottom-nav')?.getBoundingClientRect();
@@ -1027,13 +1030,86 @@
           return;
         }
         nativeFeed = feed;
+        await feed.addListener(admobApi.NativeAdPluginEvents.Loaded, event => {
+          const loadedSlot = slots.find(slot => slot.dataset.nativeAdSlot === event.slotKey);
+          if (loadedSlot) {
+            loadedSlot.hidden = false;
+            loadedSlot.dataset.adLoadState = 'loaded';
+          }
+          console.info('MurciaRun: anuncio nativo cargado.', event.slotKey);
+        });
+        await feed.addListener(admobApi.NativeAdPluginEvents.FailedToLoad, event => {
+          const failedSlot = slots.find(slot => slot.dataset.nativeAdSlot === event.slotKey);
+          if (failedSlot) {
+            failedSlot.hidden = true;
+            failedSlot.dataset.adLoadState = 'failed';
+          }
+          console.warn('MurciaRun: AdMob no ha podido cargar el anuncio nativo.', {
+            slotKey: event.slotKey, code: event.code, message: event.message
+          });
+        });
+        await feed.addListener(admobApi.NativeAdPluginEvents.AdImpression, event => {
+          console.info('MurciaRun: impresión nativa registrada.', event.slotKey);
+        });
         for (const slot of slots) {
           if (generation !== nativeFeedGeneration || state.view !== 'events') break;
-          await feed.attach(slot.dataset.nativeAdSlot, slot);
+          slot.hidden = false;
+          slot.dataset.adLoadState = 'loading';
+          feed.attach(slot.dataset.nativeAdSlot, slot);
         }
       } catch (error) {
-        console.warn('No se pudieron cargar los anuncios nativos de MurciaRun:', error);
+        console.error('MurciaRun: no se pudo iniciar el feed de anuncios nativos.', error);
+        if (generation === nativeFeedGeneration) {
+          for (const slot of slots) {
+            slot.hidden = true;
+            slot.dataset.adLoadState = 'failed';
+          }
+        }
       }
+    }
+
+    async function registerBannerListeners() {
+      if (bannerListenersRegistered || !admobApi) return;
+      await Promise.all([
+        admobApi.AdMob.addListener(admobApi.BannerAdPluginEvents.Loaded, () => {
+          bannerCreated = true;
+          bannerRetryUsed = false;
+          console.info('MurciaRun: banner de AdMob cargado.');
+          if (state.view === 'calendar') {
+            const shell = document.querySelector('.app-shell');
+            shell?.classList.add('admob-banner-visible');
+          }
+        }),
+        admobApi.AdMob.addListener(admobApi.BannerAdPluginEvents.FailedToLoad, error => {
+          console.warn('MurciaRun: AdMob no ha podido cargar el banner.', error);
+          bannerCreated = false;
+          bannerVisible = false;
+          const shell = document.querySelector('.app-shell');
+          shell?.classList.remove('admob-banner-visible');
+          shell?.style.removeProperty('--admob-banner-space');
+          void admobApi.AdMob.removeBanner().catch(removeError => console.warn('No se pudo retirar el banner fallido:', removeError));
+          if (!bannerRetryUsed) {
+            bannerRetryUsed = true;
+            window.setTimeout(() => {
+              if (adsReady && state.view === 'calendar' && !bannerCreated) {
+                void updateAdVisibility('calendar');
+              }
+            }, 15000);
+          }
+        }),
+        admobApi.AdMob.addListener(admobApi.BannerAdPluginEvents.SizeChanged, size => {
+          const shell = document.querySelector('.app-shell');
+          if (size.height > 0 && state.view === 'calendar') {
+            bannerVisible = true;
+            shell?.classList.add('admob-banner-visible');
+            shell?.style.setProperty('--admob-banner-space', `${size.height + bannerMargin}px`);
+          } else if (size.height === 0 && state.view === 'calendar') {
+            shell?.classList.remove('admob-banner-visible');
+            shell?.style.removeProperty('--admob-banner-space');
+          }
+        })
+      ]);
+      bannerListenersRegistered = true;
     }
 
     async function updateAdVisibility(view) {
@@ -1043,13 +1119,12 @@
         if (view === 'calendar') {
           if (!bannerCreated) {
             bannerMargin = window.innerWidth <= 700 ? 70 : 12;
-            const bannerId = ADMOB_CONFIG.useTestAds ? ADMOB_CONFIG.testBannerAdUnitId : ADMOB_CONFIG.bannerAdUnitId;
             await admobApi.AdMob.showBanner({
-              adId: bannerId,
+              adId: ADMOB_CONFIG.bannerAdUnitId,
               adSize: admobApi.BannerAdSize.ADAPTIVE_BANNER,
               position: admobApi.BannerAdPosition.BOTTOM_CENTER,
               margin: bannerMargin,
-              isTesting: ADMOB_CONFIG.useTestAds
+              isTesting: false
             });
             bannerCreated = true;
             bannerVisible = true;
@@ -1093,22 +1168,26 @@
           console.info('MurciaRun: no se solicitan anuncios porque el consentimiento todavía no lo permite.');
           return;
         }
+        console.info('MurciaRun: resultado de consentimiento UMP.', {
+          status: consent.status,
+          canRequestAds: consent.canRequestAds,
+          isConsentFormAvailable: consent.isConsentFormAvailable
+        });
+        if (!consent.canRequestAds) {
+          console.warn('MurciaRun: UMP no autoriza todavía solicitudes de anuncios; no se mostrarán espacios vacíos.');
+          return;
+        }
         await admobApi.AdMob.initialize();
         adsReady = true;
-        await admobApi.AdMob.addListener(admobApi.BannerAdPluginEvents.SizeChanged, size => {
-          const shell = document.querySelector('.app-shell');
-          if (size.height > 0 && bannerVisible && state.view === 'calendar') {
-            shell?.classList.add('admob-banner-visible');
-            shell?.style.setProperty('--admob-banner-space', `${size.height + bannerMargin}px`);
-          } else if (size.height === 0 && !bannerVisible) {
-            shell?.classList.remove('admob-banner-visible');
-            shell?.style.removeProperty('--admob-banner-space');
-          }
-        });
+        await registerBannerListeners();
         await updateAdVisibility(state.view);
-        if (state.view === 'events') await refreshNativeFeed();
+        if (state.view === 'events') renderEvents();
       } catch (error) {
-        console.warn('AdMob no está disponible en esta ejecución de MurciaRun:', error);
+        adsReady = false;
+        console.error('MurciaRun: no se pudo inicializar AdMob; se omiten los espacios publicitarios.', error);
+        if (state.view === 'events') {
+          document.querySelectorAll('#eventsGrid [data-native-ad-slot]').forEach(slot => { slot.hidden = true; });
+        }
       }
     }
 
@@ -1175,7 +1254,7 @@
       $('#resultCount').innerHTML = `Mostrando <strong>${items.length}</strong> de <strong>${EVENTS.length}</strong> eventos`;
       const cards = items.map((item, index) => {
         const card = eventCard(item);
-        const insertNativeAd = isAndroidNative() && (index + 1) % 8 === 0 && index + 1 < items.length;
+        const insertNativeAd = isAndroidNative() && adsReady && (index + 1) % 8 === 0 && index + 1 < items.length;
         return card + (insertNativeAd ? `<div class="native-ad-slot" data-native-ad-slot="events-after-${escapeHTML(item.id)}" role="complementary" aria-label="Publicidad"><span class="native-ad-label">Publicidad</span></div>` : '');
       }).join('');
       $('#eventsGrid').innerHTML = items.length ? cards : emptyState('No encontramos eventos', 'Prueba con otra búsqueda o cambia los filtros.', 'Ver todos los eventos', 'events');
