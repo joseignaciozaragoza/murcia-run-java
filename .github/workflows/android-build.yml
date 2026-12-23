@@ -17,6 +17,7 @@ on:
       - 'capacitor.config.ts'
       - 'assets/**'
       - 'public/**'
+      - 'src/**'
       - '.github/workflows/android-build.yml'
   workflow_dispatch:
 
@@ -71,7 +72,7 @@ jobs:
           STRINGS="android/app/src/main/res/values/strings.xml"
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if ! grep -q 'name="admob_app_id"' "$STRINGS"; then
-            sed -i 's#</resources>#    <string name="admob_app_id">ca-app-pub-8165768684421783~6395754357</string>\\n</resources>#' "$STRINGS"
+            sed -i 's#</resources>#    <string name="admob_app_id">ca-app-pub-8165768684421783~6395754357</string>\n</resources>#' "$STRINGS"
           fi
           if ! grep -q 'com.google.android.gms.ads.APPLICATION_ID' "$MANIFEST"; then
             python3 - <<'PY'
@@ -79,7 +80,7 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           source = manifest.read_text(encoding="utf-8")
           marker = "</application>"
-          metadata = '        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="@string/admob_app_id" />\\n'
+          metadata = '        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="@string/admob_app_id" />\n'
           if marker not in source:
               raise SystemExit("No se encontró el cierre de application en AndroidManifest.xml")
           manifest.write_text(source.replace(marker, metadata + marker, 1), encoding="utf-8")
