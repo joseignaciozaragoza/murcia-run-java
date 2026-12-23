@@ -1164,10 +1164,6 @@
           privacyButton.hidden = false;
           privacyButton.addEventListener('click', () => admobApi.AdMob.showPrivacyOptionsForm().catch(error => console.warn('No se pudo abrir las opciones de privacidad:', error)));
         }
-        if (!consent.canRequestAds) {
-          console.info('MurciaRun: no se solicitan anuncios porque el consentimiento todavía no lo permite.');
-          return;
-        }
         console.info('MurciaRun: resultado de consentimiento UMP.', {
           status: consent.status,
           canRequestAds: consent.canRequestAds,
