@@ -826,12 +826,12 @@
     import { getFirestore, collection, getDocs, doc, getDoc, addDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
     'use strict';
 
-    // IDs de MurciaRun. Durante esta primera compilación solo se solicitan anuncios de prueba.
+    // IDs oficiales de MurciaRun. UMP gestiona el consentimiento antes de solicitar anuncios.
     const ADMOB_CONFIG = {
       appId: 'ca-app-pub-8165768684421783~6395754357',
       bannerAdUnitId: 'ca-app-pub-8165768684421783/6151269822',
       nativeAdUnitId: 'ca-app-pub-8165768684421783/2452707129',
-      useTestAds: true,
+      useTestAds: false,
       testBannerAdUnitId: 'ca-app-pub-3940256099942544/6300978111'
     };
     const isAndroidNative = () => window.Capacitor?.isNativePlatform?.() === true && window.Capacitor?.getPlatform?.() === 'android';
