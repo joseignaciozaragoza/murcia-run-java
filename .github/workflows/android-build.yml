@@ -140,7 +140,7 @@ jobs:
           fi
           GRADLE_FILE="android/app/build.gradle"
           if [ -f "$GRADLE_FILE" ]; then
-            sed -i -E "s/versionName ['\"]1\.0['\"]/versionName '1.0.0'/" "$GRADLE_FILE"
+            sed -i -E "s/versionName ['\"]1\.0['\"]/versionName '1.0.1'/" "$GRADLE_FILE"
           fi
 
       - name: Fijar código de versión creciente para Google Play
