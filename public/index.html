@@ -1013,7 +1013,13 @@
           feedId: 'murciarun-events',
           ...(ADMOB_CONFIG.useTestAds ? { isTesting: true } : { adId: ADMOB_CONFIG.nativeAdUnitId }),
           template: admobApi.NativeAdTemplate.Medium,
-          androidScrollSnapshot: true,
+          // Recorta el anuncio para que nunca invada la cabecera ni la navegación inferior.
+          visibleArea: () => {
+            const headerBottom = document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? 0;
+            const bottomNav = document.querySelector('.bottom-nav')?.getBoundingClientRect();
+            const bottom = bottomNav?.top ?? window.innerHeight;
+            return { x: 0, y: headerBottom, width: window.innerWidth, height: Math.max(0, bottom - headerBottom) };
+          },
           style: { backgroundColor: '#ffffff', cornerRadius: 16, headlineColor: '#26352d', callToActionBackgroundColor: '#c8f169' }
         });
         if (generation !== nativeFeedGeneration || state.view !== 'events') {
