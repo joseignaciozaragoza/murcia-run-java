@@ -163,17 +163,37 @@ jobs:
           grep -q "ca-app-pub-8165768684421783~6395754357" android/app/src/main/res/values/strings.xml
           grep -q "com.google.android.gms.ads.APPLICATION_ID" android/app/src/main/AndroidManifest.xml
 
-      - name: Compilar APK de prueba y Android App Bundle
+      - name: Compilar APK diagnóstico con anuncios de prueba de Google
         working-directory: android
         shell: bash
         run: |
-          set +e
-          ./gradlew --no-daemon clean assembleDebug bundleRelease > ../gradle.log 2>&1
-          CODIGO=$?
-          if [ $CODIGO -ne 0 ]; then
-            grep -E "error:|FAILED|What went wrong|Caused by|Execution failed|not found|Could not" ../gradle.log | head -25 | while read -r l; do echo "::error::${l}"; done
+          set -euo pipefail
+          ./gradlew --no-daemon clean
+          HTML="app/src/main/assets/public/index.html"
+          if [ ! -f "$HTML" ]; then
+            echo "::error::No se encuentra el HTML web copiado por Capacitor: $HTML"
+            exit 1
           fi
-          exit $CODIGO
+          cp "$HTML" "$RUNNER_TEMP/murciarun-index-oficial.html"
+          trap 'cp "$RUNNER_TEMP/murciarun-index-oficial.html" "$HTML"' EXIT
+          sed -i \
+            -e 's#ca-app-pub-8165768684421783/6151269822#ca-app-pub-3940256099942544/6300978111#g' \
+            -e 's#ca-app-pub-8165768684421783/2452707129#ca-app-pub-3940256099942544/2247696110#g' \
+            "$HTML"
+          grep -q 'ca-app-pub-3940256099942544/6300978111' "$HTML"
+          grep -q 'ca-app-pub-3940256099942544/2247696110' "$HTML"
+          echo "APK diagnóstico: unidades de prueba oficiales de Google."
+          ./gradlew --no-daemon assembleDebug > ../gradle-debug.log 2>&1 || {
+            grep -E "error:|FAILED|What went wrong|Caused by|Execution failed|not found|Could not" ../gradle-debug.log | head -25 | while read -r l; do echo "::error::${l}"; done
+            exit 1
+          }
+          cp "$RUNNER_TEMP/murciarun-index-oficial.html" "$HTML"
+          trap - EXIT
+          echo "HTML oficial restaurado: el AAB de publicación conservará los IDs reales."
+          ./gradlew --no-daemon bundleRelease > ../gradle-release.log 2>&1 || {
+            grep -E "error:|FAILED|What went wrong|Caused by|Execution failed|not found|Could not" ../gradle-release.log | head -25 | while read -r l; do echo "::error::${l}"; done
+            exit 1
+          }
 
       - name: Firmar y validar el AAB con la clave de subida MurciaRun
         id: firma
