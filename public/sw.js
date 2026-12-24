@@ -1,5 +1,5 @@
-const CACHE = "murciarun-shell-v10";
-const SHELL = ["/", "/index.html", "/manifest.webmanifest?v=20261122-1", "/icon.svg?v=20261117-3", "/assets/murciarun-icon.svg?v=20261117-3"];
+const CACHE = "murciarun-shell-v11";
+const SHELL = ["/", "/index.html", "/ads.js", "/ads-config.js", "/manifest.webmanifest?v=20261122-1", "/icon.svg?v=20261117-3", "/assets/murciarun-icon.svg?v=20261117-3"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));

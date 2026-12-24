@@ -33,6 +33,10 @@
       --radius: 22px;
       --radius-sm: 15px;
       --max-width: 1180px;
+      --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+      --safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+      --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+      --safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
     }
 
     * { box-sizing: border-box; }
@@ -54,15 +58,15 @@
     }
     a { color: inherit; }
     .app-shell { min-height: 100vh; min-height: 100dvh; padding-bottom: 92px; }
-    .app-shell.admob-banner-visible { padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px) + var(--admob-banner-space, 120px)); }
+    .app-shell.admob-banner-visible { padding-bottom: calc(82px + var(--safe-bottom) + var(--admob-banner-space, 120px)); }
     @media (min-width: 701px) { .app-shell.admob-banner-visible { padding-bottom: calc(30px + var(--admob-banner-space, 62px)); } }
 
     /* Cabecera */
     .app-header {
       /* En PWA instaladas, separa la cabecera de la barra de estado del sistema. */
-      padding-top: env(safe-area-inset-top, 0px);
-      padding-left: env(safe-area-inset-left, 0px);
-      padding-right: env(safe-area-inset-right, 0px);
+      padding-top: var(--safe-top);
+      padding-left: var(--safe-left);
+      padding-right: var(--safe-right);
       position: sticky;
       top: 0;
       z-index: 30;
@@ -119,8 +123,8 @@
     main {
       width: min(var(--max-width), calc(100% - 48px));
       margin: 0 auto;
-      padding-left: env(safe-area-inset-left, 0px);
-      padding-right: env(safe-area-inset-right, 0px);
+      padding-left: var(--safe-left);
+      padding-right: var(--safe-right);
     }
     .back-navigation { display:none; margin: 20px 0 -17px; }
     .back-navigation.visible { display:block; }
@@ -177,6 +181,7 @@
     .section-heading h2, .page-title { margin: 0; color: var(--ink); font-size: clamp(24px, 3vw, 31px); line-height: 1.1; font-weight: 850; letter-spacing: -1.1px; }
     .text-link { display: inline-flex; align-items: center; gap: 7px; padding: 7px 0; border: 0; background: transparent; color: #4a703c; font-size: 12px; font-weight: 850; }
     .text-link:hover { color: #1f402b; }
+    .text-link[hidden] { display: none; }
     .event-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
     .event-card { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 19px; background: var(--surface); box-shadow: 0 4px 15px rgba(20,43,42,.025); transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
     .native-ad-slot { grid-column: 1 / -1; display: block; position: relative; width: min(100%, 640px); height: 320px; min-height: 320px; margin: 4px auto; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #fff; }
@@ -292,8 +297,8 @@
       .form-layout { grid-template-columns: 1fr 260px; }
     }
     @media (max-width: 700px) {
-      .app-shell { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
-    .app-shell.admob-banner-visible { padding-bottom: calc(82px + env(safe-area-inset-bottom) + var(--admob-banner-space, 120px)); }
+      .app-shell { padding-bottom: calc(82px + var(--safe-bottom)); }
+    .app-shell.admob-banner-visible { padding-bottom: calc(82px + var(--safe-bottom) + var(--admob-banner-space, 120px)); }
       .header-inner { width: calc(100% - 32px); min-height: 66px; gap: 10px; }
       .brand-mark { width: 36px; height: 36px; border-radius: 11px; }
       .brand-name { font-size: 18px; }
@@ -346,14 +351,14 @@
       .bottom-nav {
         position: fixed; z-index: 40; left: 0; right: 0; bottom: 0;
         display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
-        padding: 8px calc(8px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
+        padding: 8px calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
         border-top: 1px solid rgba(225,233,226,.95); background: rgba(255,255,255,.95);
         backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
       }
       .bottom-nav button { min-width: 0; min-height: 51px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: 12px; background: transparent; color: #87958f; font-size: 9px; font-weight: 800; }
       .bottom-nav button.active { background: #edf4e5; color: #456d39; }
       .bottom-nav button svg { width: 19px; height: 19px; }
-      .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
+      .toast { bottom: calc(88px + var(--safe-bottom)); }
       .dialog-content { padding: 21px; }
       .dialog-content h2 { font-size: 22px; }
     }
@@ -564,7 +569,7 @@
       .hero-visual { min-height: 240px; }
     }
     @media (max-width: 700px) {
-      .app-shell { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+      .app-shell { padding-bottom: calc(82px + var(--safe-bottom)); }
       .header-inner { width: calc(100% - 30px); min-height: 65px; }
       .brand-mark { width: 38px; height: 38px; border-radius: 12px; }
       .brand-name { font-size: 18px; }
@@ -630,9 +635,9 @@
       .form-actions { align-items: stretch; flex-direction: column-reverse; }
       .form-actions .button-primary { width: 100%; }
       .footer { width: calc(100% - 30px); flex-direction: column; gap: 5px; margin-top: 22px; }
-      .bottom-nav { grid-template-columns: repeat(5,1fr); padding: 7px calc(7px + env(safe-area-inset-right, 0px)) calc(7px + env(safe-area-inset-bottom, 0px)) calc(7px + env(safe-area-inset-left, 0px)); }
+      .bottom-nav { grid-template-columns: repeat(5,1fr); padding: 7px calc(7px + var(--safe-right)) calc(7px + var(--safe-bottom)) calc(7px + var(--safe-left)); }
       .bottom-nav button { min-height: 49px; }
-      .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
+      .toast { bottom: calc(86px + var(--safe-bottom)); }
       .dialog-content { padding: 18px; }
       .dialog-content h2 { font-size: 20px; }
       .dialog-poster { height: 170px; }
@@ -808,7 +813,7 @@
       </section>
     </main>
 
-    <footer class="footer"><span>© <span id="yearNow"></span> MurciaRun · Deporte en movimiento</span><span>Calendario no oficial · <span id="footerSyncLabel">Última actualización no disponible</span> · Confirma cambios con cada organización · <a href="/politica-privacidad.html">Política de privacidad</a> · <button id="privacyOptionsButton" class="text-link" type="button" hidden>Opciones de privacidad</button></span></footer>
+    <footer class="footer"><span>© <span id="yearNow"></span> MurciaRun · Deporte en movimiento</span><span>Calendario no oficial · <span id="footerSyncLabel">Última actualización no disponible</span> · Confirma cambios con cada organización · <a href="/politica-privacidad.html">Política de privacidad</a> · <button id="privacyOptionsButton" class="text-link" type="button" hidden>Opciones de privacidad</button> <button id="adsDiagnosticsButton" class="text-link" type="button" hidden>Diagnóstico de publicidad</button></span></footer>
 
     <nav class="bottom-nav" aria-label="Navegación inferior">
       <button class="active" data-nav="home" aria-label="Inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1Z"/></svg><span>Inicio</span></button>
@@ -825,26 +830,8 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getFirestore, collection, getDocs, doc, getDoc, addDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { createAds } from "./ads.js";
     'use strict';
-
-    // IDs oficiales de MurciaRun. UMP gestiona el consentimiento antes de solicitar anuncios.
-    const ADMOB_CONFIG = {
-      appId: 'ca-app-pub-8165768684421783~6395754357',
-      bannerAdUnitId: 'ca-app-pub-8165768684421783/6151269822',
-      nativeAdUnitId: 'ca-app-pub-8165768684421783/2452707129',
-      useTestAds: false,
-      testBannerAdUnitId: 'ca-app-pub-3940256099942544/6300978111'
-    };
-    const isAndroidNative = () => window.Capacitor?.isNativePlatform?.() === true && window.Capacitor?.getPlatform?.() === 'android';
-    let admobApi = null;
-    let adsReady = false;
-    let bannerCreated = false;
-    let bannerVisible = false;
-    let bannerMargin = 70;
-    let bannerListenersRegistered = false;
-    let bannerRetryUsed = false;
-    let nativeFeed = null;
-    let nativeFeedGeneration = 0;
 
     // La fuente de datos única es Firestore, actualizado cada día desde GitHub Actions.
     const firebaseConfig = {
@@ -888,6 +875,9 @@
       calendarDate: getInitialCalendarDate(),
       selectedDay: null
     };
+
+    // Consentimiento, banner, anuncios nativos y diagnóstico: ver ads.js.
+    const ads = createAds({ getView: () => state.view, rerenderEvents: () => renderEvents() });
 
     const $ = (selector, root = document) => root.querySelector(selector);
     const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -990,203 +980,6 @@
       return `<div class="empty-state"><span class="empty-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span><h3>${escapeHTML(title)}</h3><p>${escapeHTML(message)}</p>${buttonText ? `<button class="button-quiet" style="margin-top:15px" data-nav="${escapeHTML(action)}">${escapeHTML(buttonText)}</button>` : ''}</div>`;
     }
 
-    async function destroyNativeFeed() {
-      nativeFeedGeneration++;
-      const previous = nativeFeed;
-      nativeFeed = null;
-      if (previous) {
-        try { await previous.destroy(); }
-        catch (error) { console.warn('No se pudo liberar el feed de anuncios nativos:', error); }
-      }
-    }
-
-    async function refreshNativeFeed() {
-      const generation = ++nativeFeedGeneration;
-      const previous = nativeFeed;
-      nativeFeed = null;
-      if (previous) {
-        try { await previous.destroy(); }
-        catch (error) { console.warn('No se pudo renovar el feed de anuncios:', error); }
-      }
-      if (generation !== nativeFeedGeneration || !adsReady || !admobApi || !isAndroidNative() || state.view !== 'events') return;
-      const slots = [...document.querySelectorAll('#eventsGrid [data-native-ad-slot]')];
-      if (!slots.length) return;
-      try {
-        const feed = await admobApi.NativeAdFeed.create({
-          feedId: 'murciarun-events',
-          adId: ADMOB_CONFIG.nativeAdUnitId,
-          template: admobApi.NativeAdTemplate.Medium,
-          // Mantiene los anuncios dentro del área visible entre cabecera y navegación inferior.
-          visibleArea: () => {
-            const headerBottom = document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? 0;
-            const bottomNav = document.querySelector('.bottom-nav')?.getBoundingClientRect();
-            const bottom = bottomNav?.top ?? window.innerHeight;
-            return { x: 0, y: headerBottom, width: window.innerWidth, height: Math.max(0, bottom - headerBottom) };
-          },
-          style: { backgroundColor: '#ffffff', cornerRadius: 16, headlineColor: '#26352d', callToActionBackgroundColor: '#c8f169' }
-        });
-        if (generation !== nativeFeedGeneration || state.view !== 'events') {
-          await feed.destroy();
-          return;
-        }
-        nativeFeed = feed;
-        await feed.addListener(admobApi.NativeAdPluginEvents.Loaded, event => {
-          const loadedSlot = slots.find(slot => slot.dataset.nativeAdSlot === event.slotKey);
-          if (loadedSlot) {
-            loadedSlot.hidden = false;
-            loadedSlot.dataset.adLoadState = 'loaded';
-          }
-          console.info('MurciaRun: anuncio nativo cargado.', event.slotKey);
-        });
-        await feed.addListener(admobApi.NativeAdPluginEvents.FailedToLoad, event => {
-          const failedSlot = slots.find(slot => slot.dataset.nativeAdSlot === event.slotKey);
-          if (failedSlot) {
-            failedSlot.hidden = true;
-            failedSlot.dataset.adLoadState = 'failed';
-          }
-          console.warn('MurciaRun: AdMob no ha podido cargar el anuncio nativo.', {
-            slotKey: event.slotKey, code: event.code, message: event.message
-          });
-        });
-        await feed.addListener(admobApi.NativeAdPluginEvents.AdImpression, event => {
-          console.info('MurciaRun: impresión nativa registrada.', event.slotKey);
-        });
-        for (const slot of slots) {
-          if (generation !== nativeFeedGeneration || state.view !== 'events') break;
-          slot.hidden = false;
-          slot.dataset.adLoadState = 'loading';
-          feed.attach(slot.dataset.nativeAdSlot, slot);
-        }
-      } catch (error) {
-        console.error('MurciaRun: no se pudo iniciar el feed de anuncios nativos.', error);
-        if (generation === nativeFeedGeneration) {
-          for (const slot of slots) {
-            slot.hidden = true;
-            slot.dataset.adLoadState = 'failed';
-          }
-        }
-      }
-    }
-
-    async function registerBannerListeners() {
-      if (bannerListenersRegistered || !admobApi) return;
-      await Promise.all([
-        admobApi.AdMob.addListener(admobApi.BannerAdPluginEvents.Loaded, () => {
-          bannerCreated = true;
-          bannerRetryUsed = false;
-          console.info('MurciaRun: banner de AdMob cargado.');
-          if (state.view === 'calendar') {
-            const shell = document.querySelector('.app-shell');
-            shell?.classList.add('admob-banner-visible');
-          }
-        }),
-        admobApi.AdMob.addListener(admobApi.BannerAdPluginEvents.FailedToLoad, error => {
-          console.warn('MurciaRun: AdMob no ha podido cargar el banner.', error);
-          bannerCreated = false;
-          bannerVisible = false;
-          const shell = document.querySelector('.app-shell');
-          shell?.classList.remove('admob-banner-visible');
-          shell?.style.removeProperty('--admob-banner-space');
-          void admobApi.AdMob.removeBanner().catch(removeError => console.warn('No se pudo retirar el banner fallido:', removeError));
-          if (!bannerRetryUsed) {
-            bannerRetryUsed = true;
-            window.setTimeout(() => {
-              if (adsReady && state.view === 'calendar' && !bannerCreated) {
-                void updateAdVisibility('calendar');
-              }
-            }, 15000);
-          }
-        }),
-        admobApi.AdMob.addListener(admobApi.BannerAdPluginEvents.SizeChanged, size => {
-          const shell = document.querySelector('.app-shell');
-          if (size.height > 0 && state.view === 'calendar') {
-            bannerVisible = true;
-            shell?.classList.add('admob-banner-visible');
-            shell?.style.setProperty('--admob-banner-space', `${size.height + bannerMargin}px`);
-          } else if (size.height === 0 && state.view === 'calendar') {
-            shell?.classList.remove('admob-banner-visible');
-            shell?.style.removeProperty('--admob-banner-space');
-          }
-        })
-      ]);
-      bannerListenersRegistered = true;
-    }
-
-    async function updateAdVisibility(view) {
-      if (!adsReady || !admobApi) return;
-      const shell = document.querySelector('.app-shell');
-      try {
-        if (view === 'calendar') {
-          if (!bannerCreated) {
-            bannerMargin = window.innerWidth <= 700 ? 70 : 12;
-            await admobApi.AdMob.showBanner({
-              adId: ADMOB_CONFIG.bannerAdUnitId,
-              adSize: admobApi.BannerAdSize.ADAPTIVE_BANNER,
-              position: admobApi.BannerAdPosition.BOTTOM_CENTER,
-              margin: bannerMargin,
-              isTesting: false
-            });
-            bannerCreated = true;
-            bannerVisible = true;
-            shell?.classList.add('admob-banner-visible');
-            shell?.style.setProperty('--admob-banner-space', `${bannerMargin + 50}px`);
-          } else if (!bannerVisible) {
-            await admobApi.AdMob.resumeBanner();
-            bannerVisible = true;
-            shell?.classList.add('admob-banner-visible');
-          }
-        } else if (bannerCreated && bannerVisible) {
-          await admobApi.AdMob.hideBanner();
-          bannerVisible = false;
-          shell?.classList.remove('admob-banner-visible');
-          shell?.style.removeProperty('--admob-banner-space');
-        }
-      } catch (error) {
-        console.warn('No se pudo actualizar el banner de MurciaRun:', error);
-        bannerVisible = false;
-        shell?.classList.remove('admob-banner-visible');
-        shell?.style.removeProperty('--admob-banner-space');
-      }
-      if (view !== 'events') await destroyNativeFeed();
-    }
-
-    async function initializeAdMob() {
-      if (!isAndroidNative()) return;
-      try {
-        // El bundle solo se descarga dentro de la aplicación Android, nunca en la web/PWA.
-        admobApi = await import('./admob.bundle.js');
-        let consent = await admobApi.AdMob.requestConsentInfo();
-        if (consent.isConsentFormAvailable && consent.status === admobApi.AdmobConsentStatus.REQUIRED) {
-          consent = await admobApi.AdMob.showConsentForm();
-        }
-        const privacyButton = document.getElementById('privacyOptionsButton');
-        if (privacyButton && String(consent.privacyOptionsRequirementStatus).toLowerCase().includes('required')) {
-          privacyButton.hidden = false;
-          privacyButton.addEventListener('click', () => admobApi.AdMob.showPrivacyOptionsForm().catch(error => console.warn('No se pudo abrir las opciones de privacidad:', error)));
-        }
-        console.info('MurciaRun: resultado de consentimiento UMP.', {
-          status: consent.status,
-          canRequestAds: consent.canRequestAds,
-          isConsentFormAvailable: consent.isConsentFormAvailable
-        });
-        if (!consent.canRequestAds) {
-          console.warn('MurciaRun: UMP no autoriza todavía solicitudes de anuncios; no se mostrarán espacios vacíos.');
-          return;
-        }
-        await admobApi.AdMob.initialize();
-        adsReady = true;
-        await registerBannerListeners();
-        await updateAdVisibility(state.view);
-        if (state.view === 'events') renderEvents();
-      } catch (error) {
-        adsReady = false;
-        console.error('MurciaRun: no se pudo inicializar AdMob; se omiten los espacios publicitarios.', error);
-        if (state.view === 'events') {
-          document.querySelectorAll('#eventsGrid [data-native-ad-slot]').forEach(slot => { slot.hidden = true; });
-        }
-      }
-    }
-
     // Navegación SPA: cambia de sección sin recargar la página.
     function navigate(view, options = {}) {
       const knownViews = ['home', 'events', 'calendar', 'favorites', 'submit'];
@@ -1208,7 +1001,7 @@
       if (view === 'favorites') renderFavorites();
       if (view === 'calendar') renderCalendar();
       if (view === 'submit') $('#eventName').focus({ preventScroll: true });
-      void updateAdVisibility(view);
+      ads.onViewChange(view);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (history.replaceState) history.replaceState(null, '', `#${view === 'home' ? 'inicio' : view}`);
     }
@@ -1250,11 +1043,11 @@
       $('#resultCount').innerHTML = `Mostrando <strong>${items.length}</strong> de <strong>${EVENTS.length}</strong> eventos`;
       const cards = items.map((item, index) => {
         const card = eventCard(item);
-        const insertNativeAd = isAndroidNative() && adsReady && (index + 1) % 8 === 0 && index + 1 < items.length;
+        const insertNativeAd = ads.isReady() && (index + 1) % 8 === 0 && index + 1 < items.length;
         return card + (insertNativeAd ? `<div class="native-ad-slot" data-native-ad-slot="events-after-${escapeHTML(item.id)}" role="complementary" aria-label="Publicidad"><span class="native-ad-label">Publicidad</span></div>` : '');
       }).join('');
       $('#eventsGrid').innerHTML = items.length ? cards : emptyState('No encontramos eventos', 'Prueba con otra búsqueda o cambia los filtros.', 'Ver todos los eventos', 'events');
-      if (state.view === 'events' && adsReady) void refreshNativeFeed();
+      if (state.view === 'events') ads.onEventsRendered();
     }
     function renderFavorites() {
       const favorites = sortedEvents(EVENTS.filter(event => state.favorites.includes(event.id)));
@@ -1690,6 +1483,8 @@
 
     // Inicio de la aplicación.
     async function init() {
+      // La publicidad y el consentimiento no esperan a que responda Firestore.
+      void ads.start();
       populateCategorySelects();
       $('#yearNow').textContent = new Date().getFullYear();
       const status = document.getElementById('dataStatus');
@@ -1709,7 +1504,6 @@
       const initialHash = location.hash.replace('#', '');
       const hashMap = { inicio: 'home', home: 'home', events: 'events', calendar: 'calendar', favorites: 'favorites', submit: 'submit' };
       navigate(hashMap[initialHash] || 'home');
-      void initializeAdMob();
     }
     init();
 
@@ -1718,6 +1512,6 @@
       window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(error => console.warn('Service Worker no disponible:', error)));
     }
   </script>
-<div id="dataStatus" aria-live="polite" style="position:fixed;bottom:74px;right:14px;z-index:30;background:#fff;border:1px solid #e6ece7;border-radius:999px;padding:7px 11px;font-size:11px;color:#536765;box-shadow:0 4px 15px rgba(20,43,42,.08)">Conectando con el calendario…</div>
+<div id="dataStatus" aria-live="polite" style="position:fixed;pointer-events:none;bottom:calc(74px + var(--safe-bottom));right:14px;z-index:30;background:#fff;border:1px solid #e6ece7;border-radius:999px;padding:7px 11px;font-size:11px;color:#536765;box-shadow:0 4px 15px rgba(20,43,42,.08)">Conectando con el calendario…</div>
 </body>
 </html>
