@@ -183,6 +183,18 @@ jobs:
           grep -q 'ca-app-pub-3940256099942544/6300978111' "$HTML"
           grep -q 'ca-app-pub-3940256099942544/2247696110' "$HTML"
           echo "APK diagnóstico: unidades de prueba oficiales de Google."
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/build.gradle")
+          gradle = p.read_text()
+          needle = "    buildTypes {\n"
+          if needle not in gradle:
+              raise SystemExit("No se encuentra buildTypes; se cancela para no generar un APK incompatible.")
+          if 'applicationIdSuffix ".debug"' not in gradle:
+              gradle = gradle.replace(needle, needle + '        debug { applicationIdSuffix ".debug" }\n', 1)
+          p.write_text(gradle)
+          print("APK de diagnóstico aislado con package com.murciarun.myapp.debug")
+          PY
           ./gradlew --no-daemon assembleDebug > ../gradle-debug.log 2>&1 || {
             grep -E "error:|FAILED|What went wrong|Caused by|Execution failed|not found|Could not" ../gradle-debug.log | head -25 | while read -r l; do echo "::error::${l}"; done
             exit 1
