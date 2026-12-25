@@ -4,6 +4,7 @@
   "private": true,
   "description": "MurciaRun - Calendario de competiciones deportivas de la Región de Murcia",
   "scripts": {
+    "test": "node scripts/test-frontend-dedup.cjs && node scripts/test-firestore-dedup-audit.cjs && node scripts/test-firestore-dedup-plan.cjs",
     "android:prepare": "cap sync android",
     "android:open": "cap open android",
     "android:assets": "capacitor-assets generate --android",

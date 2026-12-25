@@ -10,8 +10,7 @@ on:
       - 'assets/**'
       - 'public/**'
       - 'src/**'
-      - 'scripts/configure-android.py'
-      - 'scripts/verify-android-artifacts.sh'
+      - 'scripts/**'
       - '.github/workflows/android-build.yml'
   push:
     branches: [main]
@@ -66,6 +65,9 @@ jobs:
 
       - name: Instalar dependencias web y Capacitor
         run: npm ci --no-audit --no-fund
+
+      - name: Ejecutar pruebas
+        run: npm test
 
       - name: Preparar módulo AdMob para Android
         run: npm run build:admob
