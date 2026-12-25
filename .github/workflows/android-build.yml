@@ -86,7 +86,7 @@ jobs:
         run: |
           set -euo pipefail
           # Versión fija: subir ambos valores en cada publicación nueva (Play no admite repetir el código).
-          python3 scripts/configure-android.py android 1.0.5 1057
+          python3 scripts/configure-android.py android 1.0.6 1058
           grep -q "com.murciarun.myapp" android/app/build.gradle
           grep -q "targetSdkVersion = 36" android/variables.gradle
 
