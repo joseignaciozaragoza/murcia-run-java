@@ -24,8 +24,8 @@ for pair in "APK:$TMP/apk-manifest.txt" "AAB:$TMP/aab/base/manifest/AndroidManif
 done
 
 "$AAPT2" dump badging "$APK" > "$TMP/badging.txt" || exit 1
-check "APK versión 1.0.5 (versionCode 1057)" has "versionCode='1057' versionName='1.0.5'" "$TMP/badging.txt"
-for value in 1057 1.0.5; do
+check "APK versión 1.0.6 (versionCode 1058)" has "versionCode='1058' versionName='1.0.6'" "$TMP/badging.txt"
+for value in 1058 1.0.6; do
   check "AAB manifiesto: $value" has "$value" "$TMP/aab/base/manifest/AndroidManifest.xml"
 done
 
