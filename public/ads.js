@@ -22,7 +22,7 @@ const session = {
   set(key, value) { try { value ? sessionStorage.setItem(key, value) : sessionStorage.removeItem(key); } catch { /* sin almacenamiento */ } }
 };
 
-export function createAds({ getView, rerenderEvents }) {
+export function createAds({ getView, rerenderCurrentView }) {
   const isAndroidNative = () => window.Capacitor?.isNativePlatform?.() === true && window.Capacitor?.getPlatform?.() === 'android';
   const testMode = () => ADS_CONFIG.testMode === true || session.get(SESSION_TEST) === '1';
 
@@ -142,7 +142,9 @@ export function createAds({ getView, rerenderEvents }) {
     probe.remove();
     return Math.max(0, Math.round(nav.getBoundingClientRect().height - safeBottom));
   }
-  const wantsBanner = () => ready && !overlayOpen && getView() === 'calendar';
+  const BANNER_VIEWS = new Set(['home', 'events', 'calendar', 'favorites', 'submit']);
+  const FEED_VIEWS = new Set(['home', 'events', 'favorites']);
+  const wantsBanner = () => ready && !overlayOpen && BANNER_VIEWS.has(getView());
 
   function syncBanner() {
     bannerQueue = bannerQueue.then(async () => {
@@ -225,14 +227,16 @@ export function createAds({ getView, rerenderEvents }) {
   }
   async function buildFeed() {
     await dropFeed();
-    if (!ready || getView() !== 'events') return;
-    const slots = [...document.querySelectorAll('#eventsGrid [data-native-ad-slot]')];
+    const view = getView();
+    if (!ready || !FEED_VIEWS.has(view)) return;
+    const container = view === 'home' ? '#homeUpcoming' : view === 'favorites' ? '#favoritesGrid' : '#eventsGrid';
+    const slots = [...document.querySelectorAll(`${container} [data-native-ad-slot]`)];
     if (!slots.length) {
-      set('Anuncio nativo', 'Sin huecos (hacen falta al menos 9 eventos en el listado)');
+      set('Anuncio nativo', 'Sin huecos (se muestra uno cada 4 elementos cuando hay más resultados)');
       return;
     }
     const created = await api.NativeAdFeed.create({
-      feedId: 'murciarun-events',
+      feedId: `murciarun-${view}`,
       adId: testMode() ? TEST_NATIVE_ID : ADS_CONFIG.nativeAdUnitId,
       isTesting: testMode(),
       template: api.NativeAdTemplate.Medium,
@@ -296,7 +300,7 @@ export function createAds({ getView, rerenderEvents }) {
       ready = true;
       set('SDK de AdMob inicializado', 'Sí');
       log('SDK de AdMob inicializado.');
-      if (getView() === 'events') rerenderEvents();
+      if (FEED_VIEWS.has(getView())) rerenderCurrentView();
       await syncBanner();
     } catch (error) {
       if (!api) set('Plugin AdMob', `Error: ${describe(error)}`);
@@ -420,7 +424,8 @@ export function createAds({ getView, rerenderEvents }) {
       if (!ready) return;
       bannerRetries = 0;
       void syncBanner();
-      if (view !== 'events') { clearTimeout(feedTimer); void queueFeed(dropFeed); }
+      if (FEED_VIEWS.has(view)) refreshFeed();
+      else { clearTimeout(feedTimer); void queueFeed(dropFeed); }
     },
     onEventsRendered: refreshFeed
   };
