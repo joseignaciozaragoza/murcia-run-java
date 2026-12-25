@@ -5,24 +5,29 @@ on:
     branches: [main]
     paths:
       - 'package.json'
+      - 'package-lock.json'
       - 'capacitor.config.ts'
       - 'assets/**'
       - 'public/**'
       - 'src/**'
+      - 'scripts/**'
       - '.github/workflows/android-build.yml'
   push:
     branches: [main]
     paths:
       - 'package.json'
+      - 'package-lock.json'
       - 'capacitor.config.ts'
       - 'assets/**'
       - 'public/**'
       - 'src/**'
+      - 'scripts/configure-android.py'
+      - 'scripts/verify-android-artifacts.sh'
       - '.github/workflows/android-build.yml'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: murciarun-android-build
@@ -36,6 +41,8 @@ jobs:
     steps:
       - name: Descargar código
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
@@ -57,7 +64,10 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Instalar dependencias web y Capacitor
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+
+      - name: Ejecutar pruebas
+        run: npm test
 
       - name: Preparar módulo AdMob para Android
         run: npm run build:admob
@@ -65,163 +75,45 @@ jobs:
       - name: Crear plataforma Android
         run: npx cap add android
 
-      - name: Configurar identificador de aplicación de AdMob
-        shell: bash
-        run: |
-          set -euo pipefail
-          STRINGS="android/app/src/main/res/values/strings.xml"
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if ! grep -q 'name="admob_app_id"' "$STRINGS"; then
-            sed -i 's#</resources>#    <string name="admob_app_id">ca-app-pub-8165768684421783~6395754357</string>\n</resources>#' "$STRINGS"
-          fi
-          if ! grep -q 'com.google.android.gms.ads.APPLICATION_ID' "$MANIFEST"; then
-            python3 - <<'PY'
-          from pathlib import Path
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          source = manifest.read_text(encoding="utf-8")
-          marker = "</application>"
-          metadata = '        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="@string/admob_app_id" />\n'
-          if marker not in source:
-              raise SystemExit("No se encontró el cierre de application en AndroidManifest.xml")
-          manifest.write_text(source.replace(marker, metadata + marker, 1), encoding="utf-8")
-          PY
-          fi
-          if ! grep -q 'com.google.android.gms.permission.AD_ID' "$MANIFEST"; then
-            python3 - <<'PY'
-          from pathlib import Path
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          source = manifest.read_text(encoding="utf-8")
-          marker = "<application"
-          permission = '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />\\n'
-          if marker not in source:
-              raise SystemExit("No se encontró la etiqueta application en AndroidManifest.xml")
-          source = source.replace(marker, permission + marker, 1)
-          manifest.write_text(source, encoding="utf-8")
-          PY
-          fi
-
-      - name: Activar modo inmersivo a pantalla completa
-        shell: bash
-        run: |
-          MAIN="android/app/src/main/java/com/murciarun/myapp/MainActivity.java"
-          mkdir -p "$(dirname "$MAIN")"
-          cat > "$MAIN" <<'EOF'
-          package com.murciarun.myapp;
-
-          import android.os.Bundle;
-          import android.view.View;
-          import com.getcapacitor.BridgeActivity;
-
-          public class MainActivity extends BridgeActivity {
-              private void activarPantallaCompleta() {
-                  getWindow().getDecorView().setSystemUiVisibility(
-                      View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                      | View.SYSTEM_UI_FLAG_FULLSCREEN
-                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                      | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                      | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                      | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                  );
-              }
-
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  activarPantallaCompleta();
-              }
-
-              @Override
-              public void onWindowFocusChanged(boolean hasFocus) {
-                  super.onWindowFocusChanged(hasFocus);
-                  if (hasFocus) activarPantallaCompleta();
-              }
-          }
-          EOF
-
       - name: Generar iconos y pantalla de inicio oficiales
         run: npx capacitor-assets generate --android --assetPath assets --iconBackgroundColor '#123e2b' --splashBackgroundColor '#f5f7f3'
 
       - name: Sincronizar la aplicación web
         run: npx cap sync android
 
-      - name: Configurar nombre y versión visibles
+      - name: Configurar Android (AdMob, pantalla, nombre y versión)
         shell: bash
         run: |
-          FILE="android/app/src/main/res/values/strings.xml"
-          if [ -f "$FILE" ]; then
-            sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">MurciaRun</string>#' "$FILE"
-          fi
-          GRADLE_FILE="android/app/build.gradle"
-          if [ -f "$GRADLE_FILE" ]; then
-            sed -i -E "s/versionName ['\"][^'\"]+['\"]/versionName '1.0.4'/" "$GRADLE_FILE"
-          fi
-
-      - name: Fijar código de versión creciente para Google Play
-        shell: bash
-        run: |
-          GRADLE_FILE="android/app/build.gradle"
-          CODE=$((1000 + GITHUB_RUN_NUMBER))
-          if [ "$CODE" -le 1051 ]; then
-            echo "::error::El versionCode calculado ($CODE) no supera el último código utilizado (1051)."
-            exit 1
-          fi
-          sed -i -E "s/versionCode [0-9]+/versionCode ${CODE}/" "$GRADLE_FILE"
-          grep -n "versionCode\|versionName" "$GRADLE_FILE"
-
-      - name: Comprobar identificador y nivel de API
-        shell: bash
-        run: |
+          set -euo pipefail
+          # Versión fija: subir ambos valores en cada publicación nueva (Play no admite repetir el código).
+          python3 scripts/configure-android.py android 1.0.6 1058
           grep -q "com.murciarun.myapp" android/app/build.gradle
           grep -q "targetSdkVersion = 36" android/variables.gradle
-          grep -q "ca-app-pub-8165768684421783~6395754357" android/app/src/main/res/values/strings.xml
-          grep -q "com.google.android.gms.ads.APPLICATION_ID" android/app/src/main/AndroidManifest.xml
-          grep -q "com.google.android.gms.permission.AD_ID" android/app/src/main/AndroidManifest.xml
 
-      - name: Compilar APK diagnóstico con anuncios de prueba de Google
+      - name: Compilar APK diagnóstico (anuncios de prueba) y AAB (anuncios reales)
         working-directory: android
         shell: bash
         run: |
           set -euo pipefail
           ./gradlew --no-daemon clean
-          HTML="app/src/main/assets/public/index.html"
-          if [ ! -f "$HTML" ]; then
-            echo "::error::No se encuentra el HTML web copiado por Capacitor: $HTML"
-            exit 1
-          fi
-          cp "$HTML" "$RUNNER_TEMP/murciarun-index-oficial.html"
-          trap 'cp "$RUNNER_TEMP/murciarun-index-oficial.html" "$HTML"' EXIT
-          sed -i \
-            -e 's#ca-app-pub-8165768684421783/6151269822#ca-app-pub-3940256099942544/6300978111#g' \
-            -e 's#ca-app-pub-8165768684421783/2452707129#ca-app-pub-3940256099942544/2247696110#g' \
-            "$HTML"
-          grep -q 'ca-app-pub-3940256099942544/6300978111' "$HTML"
-          grep -q 'ca-app-pub-3940256099942544/2247696110' "$HTML"
-          echo "APK diagnóstico: unidades de prueba oficiales de Google."
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/build.gradle")
-          gradle = p.read_text()
-          needle = "    buildTypes {\n"
-          if needle not in gradle:
-              raise SystemExit("No se encuentra buildTypes; se cancela para no generar un APK incompatible.")
-          if 'applicationIdSuffix ".debug"' not in gradle:
-              gradle = gradle.replace(needle, needle + '        debug { applicationIdSuffix ".debug" }\n', 1)
-          p.write_text(gradle)
-          print("APK de diagnóstico aislado con package com.murciarun.myapp.debug")
-          PY
-          ./gradlew --no-daemon assembleDebug > ../gradle-debug.log 2>&1 || {
-            grep -E "error:|FAILED|What went wrong|Caused by|Execution failed|not found|Could not" ../gradle-debug.log | head -25 | while read -r l; do echo "::error::${l}"; done
-            exit 1
+          CONFIG="app/src/main/assets/public/ads-config.js"
+          cp "$CONFIG" "$RUNNER_TEMP/ads-config-oficial.js"
+          trap 'cp "$RUNNER_TEMP/ads-config-oficial.js" "$CONFIG"' EXIT
+          sed -i 's/testMode: false/testMode: true/' "$CONFIG"
+          grep -q 'testMode: true' "$CONFIG"
+          build() {
+            ./gradlew --no-daemon "$1" > "../gradle-$1.log" 2>&1 || {
+              grep -E "error:|FAILED|What went wrong|Caused by|Execution failed|not found|Could not" "../gradle-$1.log" | head -25 | while read -r l; do echo "::error::${l}"; done
+              exit 1
+            }
           }
-          cp "$RUNNER_TEMP/murciarun-index-oficial.html" "$HTML"
-          trap - EXIT
-          echo "HTML oficial restaurado: el AAB de publicación conservará los IDs reales."
-          ./gradlew --no-daemon bundleRelease > ../gradle-release.log 2>&1 || {
-            grep -E "error:|FAILED|What went wrong|Caused by|Execution failed|not found|Could not" ../gradle-release.log | head -25 | while read -r l; do echo "::error::${l}"; done
-            exit 1
-          }
+          build assembleDebug
+          cp "$RUNNER_TEMP/ads-config-oficial.js" "$CONFIG"
+          grep -q 'testMode: false' "$CONFIG"
+          build bundleRelease
 
       - name: Firmar y validar el AAB con la clave de subida MurciaRun
+        if: github.event_name == 'workflow_dispatch'
         id: firma
         shell: bash
         env:
@@ -273,6 +165,24 @@ jobs:
           echo "AAB firmado y validado. SHA1: $SIGNED_SHA1"
           echo "firmado=si" >> "$GITHUB_OUTPUT"
           echo "sha1=$SIGNED_SHA1" >> "$GITHUB_OUTPUT"
+
+      - name: Comprobar que el AAB queda sin firmar (Pull Request y push)
+        if: github.event_name != 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          LISTA="$(unzip -Z1 android/app/build/outputs/bundle/release/app-release.aab)"
+          if grep -E '^META-INF/[^/]+\.(SF|RSA|DSA|EC)$' <<< "$LISTA"; then
+            echo "::error::El AAB contiene una firma y no debería."
+            exit 1
+          fi
+          echo "AAB sin firmar: válido solo para comprobar la compilación; Google Play no lo aceptará."
+
+      - name: Verificar el contenido del APK y del AAB
+        run: >-
+          bash scripts/verify-android-artifacts.sh
+          android/app/build/outputs/apk/debug/app-debug.apk
+          android/app/build/outputs/bundle/release/app-release.aab
 
       - name: Preparar instrucciones para abrir el proyecto en Windows
         shell: bash
@@ -337,7 +247,7 @@ jobs:
       - name: Publicar artefactos de compilación
         uses: actions/upload-artifact@v4
         with:
-          name: MurciaRun-Android-API36
+          name: MurciaRun-Android-API36-${{ github.event_name == 'workflow_dispatch' && 'FIRMADO' || 'SIN-FIRMAR' }}
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/bundle/release/app-release.aab
@@ -345,12 +255,34 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Guardar el AAB firmado en un borrador de release (solo ejecución manual)
+      - name: Conservar el AAB firmado para el borrador de release
         if: github.event_name == 'workflow_dispatch' && steps.firma.outputs.firmado == 'si'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MurciaRun-AAB-firmado
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Borrador de release con el AAB firmado (solo manual)
+    if: github.event_name == 'workflow_dispatch'
+    needs: android
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar el AAB firmado
+        uses: actions/download-artifact@v4
+        with:
+          name: MurciaRun-AAB-firmado
+
+      - name: Crear el borrador de release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          cp android/app/build/outputs/bundle/release/app-release.aab MurciaRun-release.aab
-          gh release create "aab-${GITHUB_RUN_NUMBER}" MurciaRun-release.aab --draft \
+          mv app-release.aab MurciaRun-release.aab
+          gh release create "aab-${GITHUB_RUN_NUMBER}" MurciaRun-release.aab --draft --target "$GITHUB_SHA" \
             --title "AAB firmado para Google Play (ejecución ${GITHUB_RUN_NUMBER})" \
             --notes "Android App Bundle firmado con la clave de subida. Borrador: no es público."

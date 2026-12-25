@@ -4,7 +4,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const html = fs.readFileSync('public/index.html', 'utf8');
+// --safe-* envuelve las variables de Capacitor con env() como alternativa; se expande para comprobarlo.
+const html = fs.readFileSync('public/index.html', 'utf8')
+  .replace(/(?<!--safe-(?:top|right|bottom|left): )var\(--safe-(top|right|bottom|left)\)/g, 'env(safe-area-inset-$1, 0px)');
 const styles = (html.match(/<style>([\s\S]*?)<\/style>/i) || [])[1] || '';
 
 function rulesFor(selector) {
