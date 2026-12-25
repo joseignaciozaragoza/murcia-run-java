@@ -877,7 +877,14 @@
     };
 
     // Consentimiento, banner, anuncios nativos y diagnóstico: ver ads.js.
-    const ads = createAds({ getView: () => state.view, rerenderEvents: () => renderEvents() });
+    const ads = createAds({
+      getView: () => state.view,
+      rerenderCurrentView: () => {
+        if (state.view === 'home') renderHome();
+        else if (state.view === 'events') renderEvents();
+        else if (state.view === 'favorites') renderFavorites();
+      }
+    });
 
     const $ = (selector, root = document) => root.querySelector(selector);
     const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1023,7 +1030,14 @@
       } else {
         $('#homeFeature').innerHTML = '<div class="feature-card"><div class="feature-top">Temporada</div><div class="feature-event-title" style="margin-top:20px">Prepara tu próximo reto</div><p style="font-size:12px;color:#7d897f">Pronto habrá nuevas citas en el calendario.</p></div>';
       }
-      $('#homeUpcoming').innerHTML = upcoming.length ? upcoming.slice(0, 3).map(eventCard).join('') : emptyState('No hay próximos eventos', 'Vuelve pronto para descubrir nuevas competiciones.');
+      const homeItems = upcoming.slice(0, 4);
+      const homeCards = homeItems.map((item, index) => {
+        const card = eventCard(item);
+        const insertNativeAd = ads.isReady() && state.view === 'home' && index === 3 && upcoming.length > 4;
+        return card + (insertNativeAd ? `<div class="native-ad-slot" data-native-ad-slot="home-after-${escapeHTML(item.id)}" role="complementary" aria-label="Publicidad"><span class="native-ad-label">Publicidad</span></div>` : '');
+      }).join('');
+      $('#homeUpcoming').innerHTML = homeItems.length ? homeCards : emptyState('No hay próximos eventos', 'Vuelve pronto para descubrir nuevas competiciones.');
+      if (state.view === 'home') ads.onEventsRendered();
     }
 
     function renderEvents() {
@@ -1043,7 +1057,7 @@
       $('#resultCount').innerHTML = `Mostrando <strong>${items.length}</strong> de <strong>${EVENTS.length}</strong> eventos`;
       const cards = items.map((item, index) => {
         const card = eventCard(item);
-        const insertNativeAd = ads.isReady() && (index + 1) % 8 === 0 && index + 1 < items.length;
+        const insertNativeAd = ads.isReady() && (index + 1) % 4 === 0 && index + 1 < items.length;
         return card + (insertNativeAd ? `<div class="native-ad-slot" data-native-ad-slot="events-after-${escapeHTML(item.id)}" role="complementary" aria-label="Publicidad"><span class="native-ad-label">Publicidad</span></div>` : '');
       }).join('');
       $('#eventsGrid').innerHTML = items.length ? cards : emptyState('No encontramos eventos', 'Prueba con otra búsqueda o cambia los filtros.', 'Ver todos los eventos', 'events');
@@ -1051,7 +1065,13 @@
     }
     function renderFavorites() {
       const favorites = sortedEvents(EVENTS.filter(event => state.favorites.includes(event.id)));
-      $('#favoritesGrid').innerHTML = favorites.length ? favorites.map(eventCard).join('') : emptyState('Aún no tienes favoritos', 'Pulsa el corazón de cualquier evento para guardarlo en tu lista personal.', 'Explorar eventos', 'events');
+      const cards = favorites.map((item, index) => {
+        const card = eventCard(item);
+        const insertNativeAd = ads.isReady() && state.view === 'favorites' && (index + 1) % 4 === 0 && index + 1 < favorites.length;
+        return card + (insertNativeAd ? `<div class="native-ad-slot" data-native-ad-slot="favorites-after-${escapeHTML(item.id)}" role="complementary" aria-label="Publicidad"><span class="native-ad-label">Publicidad</span></div>` : '');
+      }).join('');
+      $('#favoritesGrid').innerHTML = favorites.length ? cards : emptyState('Aún no tienes favoritos', 'Pulsa el corazón de cualquier evento para guardarlo en tu lista personal.', 'Explorar eventos', 'events');
+      if (state.view === 'favorites') ads.onEventsRendered();
     }
     function toggleFavorite(id) {
       if (state.favorites.includes(id)) {
