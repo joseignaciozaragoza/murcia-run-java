@@ -266,6 +266,8 @@ public class Main {
 
         // Línea de Salida: cronometradora murciana; sus fichas incluyen cartel, fecha, sede e inscripción.
         rastrearLineaDeSalida(mapaUnico, nombresVistos);
+        // RockTheSport: pruebas de la Región de Murcia (trail y natación incluidas).
+        rastrearRockTheSport(mapaUnico, nombresVistos);
 
         int fusionadas = fusionarDuplicadosEntreFuentes(mapaUnico);
         System.out.println("OK -> fusión final de duplicados entre fuentes: " + fusionadas);
@@ -1080,46 +1082,158 @@ public class Main {
         }
     }
 
+    // ------------------------------------------------------------------
+    // RockTheSport (https://web.rockthesport.com/es/location/espana/murcia)
+    // Solo se leen páginas HTML públicas; su robots.txt prohíbe /api/ y esas rutas no se usan.
+    // ------------------------------------------------------------------
+    static final class TarjetaRockTheSport {
+        final String titulo, url, municipio, lugar, deporte, modalidad;
+        final LocalDate fecha;
+        TarjetaRockTheSport(String titulo, String url, String lugar, String municipio, LocalDate fecha,
+                            String deporte, String modalidad) {
+            this.titulo = titulo; this.url = url; this.lugar = lugar; this.municipio = municipio;
+            this.fecha = fecha; this.deporte = deporte; this.modalidad = modalidad;
+        }
+    }
+
+    // "Calle X, 13, Cabo De Palos, Murcia" -> Cartagena; "Águilas, Murcia" -> Águilas.
+    static String municipioDesdeDireccion(String lugar) {
+        if (lugar == null || lugar.trim().isEmpty()) return "Región de Murcia";
+        List<String> partes = new ArrayList<>();
+        for (String parte : lugar.split(",")) {
+            if (!parte.trim().isEmpty()) partes.add(parte.trim());
+        }
+        // El último "Murcia" repetido es la provincia, no el municipio.
+        while (partes.size() > 1 && normalizarTexto(partes.get(partes.size() - 1)).equals("murcia")) {
+            partes.remove(partes.size() - 1);
+        }
+        for (int i = partes.size() - 1; i >= 0; i--) {
+            String detectado = detectarMunicipio(partes.get(i));
+            if (!"Región de Murcia".equals(detectado)) return detectado;
+        }
+        return "Región de Murcia";
+    }
+
+    static String modalidadRockTheSport(String deporte, String titulo) {
+        String d = normalizarTexto(deporte);
+        if (d.contains("trail")) return "Trail";
+        if (d.contains("natacion") || d.contains("aguas abiertas")) return "Natación";
+        if (d.contains("triatlon")) return "Triatlón";
+        if (d.contains("duatlon")) return "Duatlón";
+        if (d.contains("acuatlon")) return "Acuatlón";
+        if (d.contains("mtb") || d.contains("btt") || d.contains("mountain")) return "MTB";
+        if (d.contains("ciclismo") || d.contains("ciclo")) return "Ciclismo de carretera";
+        if (d.contains("senderismo")) return "Senderismo";
+        if (d.equals("running") || d.contains("carrera") || d.contains("atletismo")) return detectarModalidad(titulo, "Asfalto");
+        return detectarModalidad(titulo, "Asfalto");
+    }
+
+    static List<TarjetaRockTheSport> leerTarjetasRockTheSport(Document doc, LocalDate hoy) {
+        List<TarjetaRockTheSport> resultado = new ArrayList<>();
+        Set<String> vistas = new HashSet<>();
+        Pattern patronFecha = Pattern.compile("(\\d{1,2})/(\\d{1,2})/(\\d{4})");
+        for (Element tarjeta : doc.select("a.card[href^=\"/es/event/\"]")) {
+            String url = tarjeta.absUrl("href");
+            if (url.isEmpty() || !vistas.add(url)) continue;
+            Element h3 = tarjeta.selectFirst("h3");
+            if (h3 == null) continue;
+            String titulo = limpiarTituloCarrera(h3.text());
+            if (!esTituloValido(titulo)) continue;
+            String estado = normalizarTexto(tarjeta.select("span.uppercase").text());
+            if (estado.contains("cancel") || estado.contains("suspend")) continue;
+
+            // Tres datos en este orden: fecha, lugar y deporte.
+            LocalDate fecha = null;
+            String lugar = "";
+            String deporte = "";
+            Element datos = tarjeta.selectFirst("div.flex-wrap");
+            if (datos == null) continue;
+            List<String> textos = new ArrayList<>();
+            for (Element dato : datos.children()) {
+                String texto = dato.text().trim();
+                if (!texto.isEmpty()) textos.add(texto);
+            }
+            for (int i = 0; i < textos.size(); i++) {
+                Matcher m = patronFecha.matcher(textos.get(i));
+                if (m.find()) {
+                    try {
+                        fecha = LocalDate.of(Integer.parseInt(m.group(3)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(1)));
+                    } catch (Exception e) { fecha = null; }
+                    if (i + 1 < textos.size()) lugar = textos.get(i + 1);
+                    if (i + 2 < textos.size()) deporte = textos.get(i + 2);
+                    break;
+                }
+            }
+            if (fecha == null || fecha.isBefore(hoy)) continue;
+            String lugarNormalizado = normalizarTexto(lugar);
+            boolean fuera = false;
+            for (String sede : SEDES_FUERA_DE_MURCIA) {
+                if (lugarNormalizado.contains(sede)) { fuera = true; break; }
+            }
+            if (fuera) continue;
+            resultado.add(new TarjetaRockTheSport(titulo, url, lugar, municipioDesdeDireccion(lugar), fecha,
+                    deporte, modalidadRockTheSport(deporte, titulo)));
+        }
+        return resultado;
+    }
+
+    // El cartel es la imagen og:image de la ficha. Next.js la sirve redimensionada
+    // (/_next/image?url=ORIGINAL&w=1200): se guarda la URL original, que es estable.
+    static String cartelDesdeMetaRockTheSport(Document ficha) {
+        Element meta = ficha.selectFirst("meta[property=og:image]");
+        if (meta == null) return null;
+        String imagen = meta.attr("content").trim();
+        if (imagen.isEmpty()) return null;
+        Matcher original = Pattern.compile("[?&]url=([^&]+)").matcher(imagen);
+        if (imagen.contains("/_next/image") && original.find()) {
+            try {
+                imagen = java.net.URLDecoder.decode(original.group(1), "UTF-8");
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        return esImagenCartelValida(imagen, "cartel") ? imagen : null;
+    }
+
     private static void rastrearRockTheSport(LinkedHashMap mapaUnico, HashMap nombresVistos) {
+        String url = "https://web.rockthesport.com/es/location/espana/murcia";
         LocalDate hoy = LocalDate.now(ZoneId.of("Europe/Madrid"));
         int antes = mapaUnico.size();
-
-        String[] endpointsApi = new String[]{
-            "https://web.rockthesport.com/api/events?province=Murcia&pageSize=100",
-            "https://web.rockthesport.com/api/v1/events?search=Murcia&limit=100",
-            "https://www.rockthesport.com/es/eventos/murcia"
-        };
-
-        for (String apiUrl : endpointsApi) {
-            try {
-                Connection.Response res = Jsoup.connect(apiUrl)
-                        .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-                        .ignoreContentType(true)
-                        .timeout(12000)
-                        .execute();
-                String body = res.body();
-                if (body != null && body.contains("\"slug\"")) {
-                    Matcher mSlug = Pattern.compile("\"slug\"\\s*:\\s*\"([^\"]+)\"").matcher(body);
-                    Matcher mName = Pattern.compile("\"(?:name|title)\"\\s*:\\s*\"([^\"]+)\"").matcher(body);
-                    while (mSlug.find()) {
-                        String slug = mSlug.group(1);
-                        String nombre = mName.find() ? limpiarTituloCarrera(mName.group(1)) : limpiarTituloCarrera(slug.replace("-", " "));
-                        String href = "https://web.rockthesport.com/es/es/evento/" + slug;
-                        if (esTituloValido(nombre)) {
-                            String muni = detectarMunicipio(nombre);
-                            LocalDate f = parsearFecha(nombre, hoy);
-                            if (f != null && f.isBefore(hoy)) continue;
-                            registrarCarrera(mapaUnico, nombresVistos, nombre, href, "RockTheSport", muni, f, detectarModalidad(nombre, "Asfalto"));
-                        }
-                    }
+        int duplicadas = 0;
+        try {
+            Document doc = Jsoup.connect(url)
+                    .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                    .timeout(18000)
+                    .get();
+            for (TarjetaRockTheSport t : leerTarjetasRockTheSport(doc, hoy)) {
+                String cartel = null;
+                try {
+                    cartel = cartelDesdeMetaRockTheSport(Jsoup.connect(t.url)
+                            .userAgent("Mozilla/5.0 (compatible; MurciaRun/1.0)")
+                            .timeout(15000)
+                            .get());
+                } catch (Exception e) {
+                    System.out.println("Aviso RockTheSport: sin cartel para " + t.titulo + " (" + e.getMessage() + ")");
                 }
-            } catch (Exception ignored) {}
+                HashMap equivalente = buscarEventoEquivalente(mapaUnico, t.titulo, t.fecha, t.municipio, t.modalidad);
+                if (equivalente != null) {
+                    duplicadas++;
+                    Object cartelActual = equivalente.get("imagen");
+                    if (cartel != null && debeReemplazarCartel(cartelActual instanceof String ? (String) cartelActual : null, cartel, t.titulo)) {
+                        equivalente.put("imagen", cartel);
+                    }
+                    System.out.println("DUPLICADO_FUENTE -> " + t.titulo + " | " + t.fecha
+                            + " | ya existe como: " + equivalente.get("nombre") + " [" + equivalente.get("fuente") + "]");
+                    continue;
+                }
+                registrarCarrera(mapaUnico, nombresVistos, t.titulo, t.url, "RockTheSport",
+                        t.municipio, t.fecha, t.modalidad, cartel);
+            }
+            System.out.println("OK -> RockTheSport añadió " + (mapaUnico.size() - antes)
+                    + " carreras (" + duplicadas + " ya estaban en otras fuentes).");
+        } catch (Exception e) {
+            System.out.println("Aviso RockTheSport: " + e.getMessage());
         }
-
-        rastrearPortal(mapaUnico, nombresVistos, "https://web.rockthesport.com/es/allEvents", "RockTheSport", "Asfalto",
-                new String[]{"/evento/"}, true);
-
-        System.out.println("OK -> RockTheSport anadio " + (mapaUnico.size() - antes) + " carreras.");
     }
 
 
@@ -1870,7 +1984,8 @@ public class Main {
                 || normalizada.equals("dorsal21")
                 || normalizada.equals("chiplevante")
                 || normalizada.equals("maraton murcia")
-                || normalizada.equals("linea de salida");
+                || normalizada.equals("linea de salida")
+                || normalizada.equals("rockthesport");
     }
 
     private static boolean esTituloValido(String titulo) {
