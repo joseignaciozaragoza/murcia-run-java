@@ -1,0 +1,60 @@
+name: Copia y limpieza controlada de Firestore MurciaRun
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Primero ejecuta audit. delete solo después de revisar el informe."
+        type: choice
+        required: true
+        default: audit
+        options:
+          - audit
+          - delete
+      document_ids:
+        description: "Solo en modo delete: IDs exactos, uno por línea, revisados en el informe."
+        type: string
+        required: false
+      confirmation:
+        description: "Solo en modo delete: escribe exactamente BORRAR DOCUMENTOS CONFIRMADOS."
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: murciarun-firestore-maintenance
+  cancel-in-progress: false
+
+jobs:
+  backup-audit-cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v5
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar cliente Firestore
+        run: python -m pip install --disable-pip-version-check firebase-admin==6.5.0
+      - name: Crear copia, auditar y (solo si se solicita) borrar IDs explícitos
+        env:
+          FIREBASE_SERVICE_ACCOUNT_BASE64: \${{ secrets.FIREBASE_SERVICE_ACCOUNT_BASE64 }}
+          CLEANUP_MODE: \${{ inputs.mode }}
+          DELETE_DOCUMENT_IDS: \${{ inputs.document_ids }}
+          DELETE_CONFIRMATION: \${{ inputs.confirmation }}
+        run: python scripts/firestore-maintenance.py
+      - name: Subir copia e informes como artefacto de la ejecución
+        if: always() && hashFiles('firestore-carreras-backup.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: murciarun-firestore-backup-audit-\${{ github.run_id }}
+          path: |
+            firestore-carreras-backup.json
+            firestore-carreras-audit.json
+            firestore-carreras-deleted.json
+          if-no-files-found: warn
+          retention-days: 90
