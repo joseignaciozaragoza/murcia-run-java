@@ -53,6 +53,7 @@ class RockTheSportTest {
         assertEquals("Cartagena", Main.municipioDesdeDireccion("Paseo Marítimo, S/N, Los Nietos, Cartagena, Murcia, Murcia"));
         assertEquals("Murcia", Main.municipioDesdeDireccion("Murcia, Murcia"));
         assertEquals("Región de Murcia", Main.municipioDesdeDireccion(""));
+        assertEquals("Región de Murcia", Main.municipioDesdeDireccion("Murcia"));
     }
 
     @Test

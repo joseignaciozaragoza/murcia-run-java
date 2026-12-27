@@ -1111,6 +1111,8 @@ public class Main {
             String detectado = detectarMunicipio(partes.get(i));
             if (!"Región de Murcia".equals(detectado)) return detectado;
         }
+        // "Murcia, Murcia": municipio y provincia; un "Murcia" suelto es ambiguo y se deja genérico.
+        if (partes.size() == 1 && normalizarTexto(partes.get(0)).equals("murcia") && lugar.split(",").length > 1) return "Murcia";
         return "Región de Murcia";
     }
 
@@ -1146,7 +1148,7 @@ public class Main {
             LocalDate fecha = null;
             String lugar = "";
             String deporte = "";
-            Element datos = tarjeta.selectFirst("div.flex-wrap");
+            Element datos = tarjeta.selectFirst("div.flex-wrap:not(.border-t)");
             if (datos == null) continue;
             List<String> textos = new ArrayList<>();
             for (Element dato : datos.children()) {
@@ -1160,10 +1162,11 @@ public class Main {
                         fecha = LocalDate.of(Integer.parseInt(m.group(3)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(1)));
                     } catch (Exception e) { fecha = null; }
                     if (i + 1 < textos.size()) lugar = textos.get(i + 1);
-                    if (i + 2 < textos.size()) deporte = textos.get(i + 2);
                     break;
                 }
             }
+            // Los deportes van en un bloque propio al pie de la tarjeta (p. ej. "Trail", "Natación").
+            deporte = tarjeta.select("div.border-t span").text().trim();
             if (fecha == null || fecha.isBefore(hoy)) continue;
             String lugarNormalizado = normalizarTexto(lugar);
             boolean fuera = false;
