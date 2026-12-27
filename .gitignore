@@ -21,3 +21,6 @@ Thumbs.db
 
 # Bundle de AdMob generado durante la compilación Android
 public/admob.bundle.js
+
+# Dependencias npm (se instalan con npm ci)
+node_modules/

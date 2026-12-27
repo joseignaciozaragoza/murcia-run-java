@@ -7,7 +7,8 @@
     "android:prepare": "cap sync android",
     "android:open": "cap open android",
     "android:assets": "capacitor-assets generate --android",
-    "build:admob": "esbuild src/admob-runtime.js --bundle --format=esm --platform=browser --target=es2022 --outfile=public/admob.bundle.js"
+    "build:admob": "esbuild src/admob-runtime.js --bundle --format=esm --platform=browser --target=es2022 --outfile=public/admob.bundle.js",
+    "test": "npm run build:admob && node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",
@@ -18,6 +19,7 @@
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^8.7.1",
     "typescript": "^5.9.3",
-    "esbuild": "^0.27.0"
+    "esbuild": "^0.27.0",
+    "jsdom": "^31.3.0"
   }
 }
