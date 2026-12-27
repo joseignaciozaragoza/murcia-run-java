@@ -24,6 +24,12 @@ on:
 permissions:
   contents: write
 
+env:
+  APP_VERSION_NAME: '1.0.5'
+  APP_VERSION_CODE: '1057'
+  LAST_PUBLISHED_VERSION_CODE: '1056'
+  EXPECTED_UPLOAD_SHA1: 'D7:92:DF:98:37:E5:99:00:C1:27:E3:DD:0B:25:14:61:1F:41:39:3A'
+
 concurrency:
   group: murciarun-android-build
   cancel-in-progress: false
@@ -57,10 +63,13 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Instalar dependencias web y Capacitor
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Preparar módulo AdMob para Android
         run: npm run build:admob
+
+      - name: Probar consentimiento UMP, anuncios y diagnóstico
+        run: npm test
 
       - name: Crear plataforma Android
         run: npx cap add android
@@ -92,7 +101,7 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           source = manifest.read_text(encoding="utf-8")
           marker = "<application"
-          permission = '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />\\n'
+          permission = '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />\n'
           if marker not in source:
               raise SystemExit("No se encontró la etiqueta application en AndroidManifest.xml")
           source = source.replace(marker, permission + marker, 1)
@@ -153,20 +162,22 @@ jobs:
           fi
           GRADLE_FILE="android/app/build.gradle"
           if [ -f "$GRADLE_FILE" ]; then
-            sed -i -E "s/versionName ['\"][^'\"]+['\"]/versionName '1.0.4'/" "$GRADLE_FILE"
+            sed -i -E "s/versionName ['\"][^'\"]+['\"]/versionName '${APP_VERSION_NAME}'/" "$GRADLE_FILE"
           fi
 
-      - name: Fijar código de versión creciente para Google Play
+      - name: Fijar código de versión para Google Play
         shell: bash
         run: |
+          set -euo pipefail
           GRADLE_FILE="android/app/build.gradle"
-          CODE=$((1000 + GITHUB_RUN_NUMBER))
-          if [ "$CODE" -le 1051 ]; then
-            echo "::error::El versionCode calculado ($CODE) no supera el último código utilizado (1051)."
+          if [ "$APP_VERSION_CODE" -le "$LAST_PUBLISHED_VERSION_CODE" ]; then
+            echo "::error::El versionCode ($APP_VERSION_CODE) no supera el último publicado ($LAST_PUBLISHED_VERSION_CODE)."
             exit 1
           fi
-          sed -i -E "s/versionCode [0-9]+/versionCode ${CODE}/" "$GRADLE_FILE"
+          sed -i -E "s/versionCode [0-9]+/versionCode ${APP_VERSION_CODE}/" "$GRADLE_FILE"
           grep -n "versionCode\|versionName" "$GRADLE_FILE"
+          grep -q "versionCode ${APP_VERSION_CODE}" "$GRADLE_FILE"
+          grep -q "versionName '${APP_VERSION_NAME}'" "$GRADLE_FILE"
 
       - name: Comprobar identificador y nivel de API
         shell: bash
@@ -223,6 +234,8 @@ jobs:
 
       - name: Firmar y validar el AAB con la clave de subida MurciaRun
         id: firma
+        # Las compilaciones de Pull Request y de push no se firman nunca.
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -230,7 +243,7 @@ jobs:
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          EXPECTED_SHA1="D7:92:DF:98:37:E5:99:00:C1:27:E3:DD:0B:25:14:61:1F:41:39:3A"
+          EXPECTED_SHA1="$EXPECTED_UPLOAD_SHA1"
           normalize_sha1() {
             printf '%s' "$1" | tr -d ' :\r\n' | tr '[:lower:]' '[:upper:]'
           }
@@ -274,6 +287,42 @@ jobs:
           echo "firmado=si" >> "$GITHUB_OUTPUT"
           echo "sha1=$SIGNED_SHA1" >> "$GITHUB_OUTPUT"
 
+      - name: Verificar paquete, versión, permisos y firma del APK y del AAB
+        shell: bash
+        env:
+          SIGNED: ${{ steps.firma.outputs.firmado }}
+        run: |
+          set -euo pipefail
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort | tail -1)"
+          echo "== APK de diagnóstico =="
+          "$AAPT2" dump badging "$APK" > "$RUNNER_TEMP/apk-badging.txt"
+          "$AAPT2" dump permissions "$APK" > "$RUNNER_TEMP/apk-permissions.txt"
+          grep -m1 "^package:" "$RUNNER_TEMP/apk-badging.txt"
+          grep -m1 -F "package: name='com.murciarun.myapp.debug' versionCode='${APP_VERSION_CODE}' versionName='${APP_VERSION_NAME}'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -m1 -F "com.google.android.gms.permission.AD_ID" "$RUNNER_TEMP/apk-permissions.txt"
+          grep -m1 -F "android.permission.INTERNET" "$RUNNER_TEMP/apk-permissions.txt"
+          echo "== AAB de publicación =="
+          curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$AAB" > "$RUNNER_TEMP/aab-manifest.xml"
+          grep -m5 -E 'package=|versionCode|versionName' "$RUNNER_TEMP/aab-manifest.xml"
+          grep -F 'package="com.murciarun.myapp"' "$RUNNER_TEMP/aab-manifest.xml"
+          grep -F "android:versionCode=\"${APP_VERSION_CODE}\"" "$RUNNER_TEMP/aab-manifest.xml"
+          grep -F "android:versionName=\"${APP_VERSION_NAME}\"" "$RUNNER_TEMP/aab-manifest.xml"
+          grep -F "com.google.android.gms.permission.AD_ID" "$RUNNER_TEMP/aab-manifest.xml"
+          grep -F "android.permission.INTERNET" "$RUNNER_TEMP/aab-manifest.xml"
+          grep -F "com.google.android.gms.ads.APPLICATION_ID" "$RUNNER_TEMP/aab-manifest.xml"
+          if [ "${SIGNED:-no}" = "si" ]; then
+            jarsigner -verify -certs "$AAB" | tail -2
+            SHA1="$(keytool -printcert -jarfile "$AAB" | awk -F': ' '/SHA1:/{print $2; exit}')"
+            echo "Huella SHA-1 de la firma del AAB: $SHA1"
+            [ "$(printf '%s' "$SHA1" | tr -d ' :' | tr a-f A-F)" = "$(printf '%s' "$EXPECTED_UPLOAD_SHA1" | tr -d ' :')" ]
+            echo "::notice::AAB firmado con la clave de subida aprobada (SHA-1 $SHA1); paquete com.murciarun.myapp, versión ${APP_VERSION_NAME} (${APP_VERSION_CODE})."
+          else
+            echo "::notice::Compilación sin firmar (Pull Request o push): solo se ha verificado paquete, versión y permisos."
+          fi
+
       - name: Preparar instrucciones para abrir el proyecto en Windows
         shell: bash
         run: |
@@ -292,15 +341,23 @@ jobs:
             exit /b 1
           )
           echo.
-          echo [1/2] Instalando dependencias de Capacitor...
-          call npm install
+          echo [1/3] Instalando dependencias de Capacitor...
+          call npm ci
           if errorlevel 1 (
             echo ERROR instalando dependencias.
             pause
             exit /b 1
           )
           echo.
-          echo [2/2] Sincronizando Android...
+          echo [2/3] Regenerando el bundle de publicidad...
+          call npm run build:admob
+          if errorlevel 1 (
+            echo ERROR generando admob.bundle.js.
+            pause
+            exit /b 1
+          )
+          echo.
+          echo [3/3] Sincronizando Android...
           call npx cap sync android
           if errorlevel 1 (
             echo ERROR sincronizando Capacitor.
@@ -345,12 +402,13 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Guardar el AAB firmado en un borrador de release (solo ejecución manual)
+      - name: Guardar APK de diagnóstico y AAB firmado en un borrador de release (solo ejecución manual)
         if: github.event_name == 'workflow_dispatch' && steps.firma.outputs.firmado == 'si'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/bundle/release/app-release.aab MurciaRun-release.aab
-          gh release create "aab-${GITHUB_RUN_NUMBER}" MurciaRun-release.aab --draft \
-            --title "AAB firmado para Google Play (ejecución ${GITHUB_RUN_NUMBER})" \
-            --notes "Android App Bundle firmado con la clave de subida. Borrador: no es público."
+          cp android/app/build/outputs/apk/debug/app-debug.apk MurciaRun-diagnostico-debug.apk
+          gh release create "aab-${APP_VERSION_NAME}-${APP_VERSION_CODE}-run${GITHUB_RUN_NUMBER}" MurciaRun-release.aab MurciaRun-diagnostico-debug.apk --draft \
+            --title "MurciaRun ${APP_VERSION_NAME} (${APP_VERSION_CODE}): AAB firmado y APK de diagnóstico (ejecución ${GITHUB_RUN_NUMBER})" \
+            --notes "AAB firmado con la clave de subida (SHA-1 ${EXPECTED_UPLOAD_SHA1}) y APK de diagnóstico con anuncios de prueba. Borrador: no es público y no se ha publicado en Google Play."

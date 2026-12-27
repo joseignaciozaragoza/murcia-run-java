@@ -845,6 +845,18 @@
     let bannerRetryUsed = false;
     let nativeFeed = null;
     let nativeFeedGeneration = 0;
+    let bannerRetryCount = 0;
+    // Diagnóstico de publicidad: se carga solo dentro de la app Android.
+    let adsDiag = null;
+    let adsDiagnosticsModule = null;
+    let adsConsentModule = null;
+    let adsStarting = false;
+    let adsLastAttemptAt = 0;
+    let privacyButtonBound = false;
+    const adsLog = (step, level, message, data) => adsDiag?.add(step, level, message, data);
+    const adsErrorText = error => adsDiagnosticsModule ? adsDiagnosticsModule.formatError(error) : String(error?.message ?? error);
+    // Anuncios de prueba oficiales de Google: solo se activan a propósito desde el panel de diagnóstico.
+    const adsTestMode = () => { try { return localStorage.getItem('murciarun_ads_test') === '1'; } catch { return false; } };
 
     // La fuente de datos única es Firestore, actualizado cada día desde GitHub Actions.
     const firebaseConfig = {
@@ -1015,6 +1027,7 @@
         const feed = await admobApi.NativeAdFeed.create({
           feedId: 'murciarun-events',
           adId: ADMOB_CONFIG.nativeAdUnitId,
+          isTesting: adsTestMode(),
           template: admobApi.NativeAdTemplate.Medium,
           // Mantiene los anuncios dentro del área visible entre cabecera y navegación inferior.
           visibleArea: () => {
@@ -1030,7 +1043,10 @@
           return;
         }
         nativeFeed = feed;
+        adsDiag?.patch('nativo', { feedCreado: true, error: null });
+        adsLog('nativo', 'info', `Feed de anuncios nativos creado (${slots.length} espacios).`);
         await feed.addListener(admobApi.NativeAdPluginEvents.Loaded, event => {
+          adsDiag?.patch('nativo', { cargados: adsDiag.state.nativo.cargados + 1, error: null });
           const loadedSlot = slots.find(slot => slot.dataset.nativeAdSlot === event.slotKey);
           if (loadedSlot) {
             loadedSlot.hidden = false;
@@ -1039,6 +1055,9 @@
           console.info('MurciaRun: anuncio nativo cargado.', event.slotKey);
         });
         await feed.addListener(admobApi.NativeAdPluginEvents.FailedToLoad, event => {
+          const nativeError = adsErrorText({ code: event.code, message: event.message });
+          adsDiag?.patch('nativo', { fallidos: adsDiag.state.nativo.fallidos + 1, error: nativeError });
+          adsLog('nativo', 'error', `Anuncio nativo no cargado (${event.slotKey}): ${nativeError}`);
           const failedSlot = slots.find(slot => slot.dataset.nativeAdSlot === event.slotKey);
           if (failedSlot) {
             failedSlot.hidden = true;
@@ -1049,16 +1068,20 @@
           });
         });
         await feed.addListener(admobApi.NativeAdPluginEvents.AdImpression, event => {
+          adsDiag?.patch('nativo', { impresiones: adsDiag.state.nativo.impresiones + 1 });
           console.info('MurciaRun: impresión nativa registrada.', event.slotKey);
         });
         for (const slot of slots) {
           if (generation !== nativeFeedGeneration || state.view !== 'events') break;
           slot.hidden = false;
           slot.dataset.adLoadState = 'loading';
+          adsDiag?.patch('nativo', { solicitados: adsDiag.state.nativo.solicitados + 1 });
           feed.attach(slot.dataset.nativeAdSlot, slot);
         }
       } catch (error) {
         console.error('MurciaRun: no se pudo iniciar el feed de anuncios nativos.', error);
+        adsDiag?.patch('nativo', { error: adsErrorText(error) });
+        adsLog('nativo', 'error', `No se pudo crear el feed de anuncios nativos: ${adsErrorText(error)}`);
         if (generation === nativeFeedGeneration) {
           for (const slot of slots) {
             slot.hidden = true;
@@ -1073,32 +1096,39 @@
       await Promise.all([
         admobApi.AdMob.addListener(admobApi.BannerAdPluginEvents.Loaded, () => {
           bannerCreated = true;
-          bannerRetryUsed = false;
-          console.info('MurciaRun: banner de AdMob cargado.');
+          bannerRetryCount = 0;
+          adsDiag?.patch('banner', { cargado: true, error: null });
+          adsLog('banner', 'info', 'Banner de AdMob cargado.');
           if (state.view === 'calendar') {
             const shell = document.querySelector('.app-shell');
             shell?.classList.add('admob-banner-visible');
           }
         }),
         admobApi.AdMob.addListener(admobApi.BannerAdPluginEvents.FailedToLoad, error => {
-          console.warn('MurciaRun: AdMob no ha podido cargar el banner.', error);
+          const bannerError = adsErrorText(error);
+          adsDiag?.patch('banner', { cargado: false, error: bannerError });
+          adsLog('banner', 'error', `AdMob no ha podido cargar el banner: ${bannerError}`);
           bannerCreated = false;
           bannerVisible = false;
           const shell = document.querySelector('.app-shell');
           shell?.classList.remove('admob-banner-visible');
           shell?.style.removeProperty('--admob-banner-space');
-          void admobApi.AdMob.removeBanner().catch(removeError => console.warn('No se pudo retirar el banner fallido:', removeError));
-          if (!bannerRetryUsed) {
-            bannerRetryUsed = true;
+          void admobApi.AdMob.removeBanner().catch(removeError => adsLog('banner', 'warn', `No se pudo retirar el banner fallido: ${adsErrorText(removeError)}`));
+          // Hasta tres reintentos con espera creciente (15 s, 45 s, 2 min) mientras se esté en el calendario.
+          if (bannerRetryCount < 3) {
+            const wait = [15000, 45000, 120000][bannerRetryCount];
+            bannerRetryCount++;
+            adsLog('banner', 'info', `Reintento ${bannerRetryCount} de 3 del banner en ${wait / 1000} s.`);
             window.setTimeout(() => {
               if (adsReady && state.view === 'calendar' && !bannerCreated) {
                 void updateAdVisibility('calendar');
               }
-            }, 15000);
+            }, wait);
           }
         }),
         admobApi.AdMob.addListener(admobApi.BannerAdPluginEvents.SizeChanged, size => {
           const shell = document.querySelector('.app-shell');
+          adsDiag?.patch('banner', { alto: size.height });
           if (size.height > 0 && state.view === 'calendar') {
             bannerVisible = true;
             shell?.classList.add('admob-banner-visible');
@@ -1110,6 +1140,7 @@
         })
       ]);
       bannerListenersRegistered = true;
+      adsLog('banner', 'info', 'Listeners del banner registrados.');
     }
 
     async function updateAdVisibility(view) {
@@ -1119,12 +1150,14 @@
         if (view === 'calendar') {
           if (!bannerCreated) {
             bannerMargin = window.innerWidth <= 700 ? 70 : 12;
+            adsDiag?.patch('banner', { solicitado: true, cargado: false, error: null });
+            adsLog('banner', 'info', 'Solicitando banner del calendario.');
             await admobApi.AdMob.showBanner({
               adId: ADMOB_CONFIG.bannerAdUnitId,
               adSize: admobApi.BannerAdSize.ADAPTIVE_BANNER,
               position: admobApi.BannerAdPosition.BOTTOM_CENTER,
               margin: bannerMargin,
-              isTesting: false
+              isTesting: adsTestMode()
             });
             bannerCreated = true;
             bannerVisible = true;
@@ -1142,7 +1175,8 @@
           shell?.style.removeProperty('--admob-banner-space');
         }
       } catch (error) {
-        console.warn('No se pudo actualizar el banner de MurciaRun:', error);
+        adsDiag?.patch('banner', { error: adsErrorText(error) });
+        adsLog('banner', 'error', `No se pudo actualizar el banner: ${adsErrorText(error)}`);
         bannerVisible = false;
         shell?.classList.remove('admob-banner-visible');
         shell?.style.removeProperty('--admob-banner-space');
@@ -1150,42 +1184,132 @@
       if (view !== 'events') await destroyNativeFeed();
     }
 
+    async function loadAdsModules() {
+      if (!adsDiagnosticsModule) adsDiagnosticsModule = await import('./ads-diagnostics.js');
+      if (!adsConsentModule) adsConsentModule = await import('./ads-consent.js');
+      if (!adsDiag) adsDiag = adsDiagnosticsModule.createAdsDiagnostics();
+    }
+
+    function bindPrivacyOptionsButton(info) {
+      const privacyButton = document.getElementById('privacyOptionsButton');
+      if (!privacyButton) return;
+      const required = adsConsentModule.isPrivacyOptionsRequired(info?.privacyOptionsRequirementStatus);
+      privacyButton.hidden = !required;
+      if (required && !privacyButtonBound) {
+        privacyButtonBound = true;
+        privacyButton.addEventListener('click', () => admobApi.AdMob.showPrivacyOptionsForm()
+          .catch(error => adsLog('ump', 'error', `No se pudo abrir las opciones de privacidad: ${adsErrorText(error)}`)));
+      }
+    }
+
+    // UMP → AdMob → banner/nativos. Cada paso queda en el diagnóstico (pulsa 5 veces el pie de página).
     async function initializeAdMob() {
-      if (!isAndroidNative()) return;
+      if (!isAndroidNative() || adsStarting || adsReady) return;
+      adsStarting = true;
+      adsLastAttemptAt = Date.now();
       try {
-        // El bundle solo se descarga dentro de la aplicación Android, nunca en la web/PWA.
-        admobApi = await import('./admob.bundle.js');
-        let consent = await admobApi.AdMob.requestConsentInfo();
-        if (consent.isConsentFormAvailable && consent.status === admobApi.AdmobConsentStatus.REQUIRED) {
-          consent = await admobApi.AdMob.showConsentForm();
-        }
-        const privacyButton = document.getElementById('privacyOptionsButton');
-        if (privacyButton && String(consent.privacyOptionsRequirementStatus).toLowerCase().includes('required')) {
-          privacyButton.hidden = false;
-          privacyButton.addEventListener('click', () => admobApi.AdMob.showPrivacyOptionsForm().catch(error => console.warn('No se pudo abrir las opciones de privacidad:', error)));
-        }
-        console.info('MurciaRun: resultado de consentimiento UMP.', {
-          status: consent.status,
-          canRequestAds: consent.canRequestAds,
-          isConsentFormAvailable: consent.isConsentFormAvailable
+        await loadAdsModules();
+        const capacitor = window.Capacitor;
+        adsDiag.patch(null, {
+          plataforma: capacitor?.getPlatform?.() ?? 'desconocida',
+          nativa: true,
+          pluginAdMobDisponible: capacitor?.isPluginAvailable?.('AdMob') ?? null,
+          modoPrueba: adsTestMode()
         });
-        if (!consent.canRequestAds) {
-          console.warn('MurciaRun: UMP no autoriza todavía solicitudes de anuncios; no se mostrarán espacios vacíos.');
+        adsLog('capacitor', 'info', 'Capacitor nativo detectado.', { plataforma: adsDiag.state.plataforma, pluginAdMob: adsDiag.state.pluginAdMobDisponible });
+        if (!admobApi) {
+          try {
+            // El bundle solo se descarga dentro de la aplicación Android, nunca en la web/PWA.
+            admobApi = await import('./admob.bundle.js');
+            adsDiag.patch(null, { bundle: 'cargado' });
+            adsLog('bundle', 'info', 'Bundle de AdMob cargado.');
+          } catch (error) {
+            adsDiag.patch(null, { bundle: `error: ${adsErrorText(error)}` });
+            adsLog('bundle', 'error', `No se pudo cargar admob.bundle.js: ${adsErrorText(error)}`);
+            return;
+          }
+        }
+        const options = {};
+        if (adsTestMode()) {
+          let simulate = false;
+          let deviceId = '';
+          try { simulate = localStorage.getItem('murciarun_ads_simulate_eea') === '1'; deviceId = localStorage.getItem('murciarun_ads_test_device') || ''; } catch { /* sin almacenamiento */ }
+          if (simulate) {
+            options.debugGeography = admobApi.AdmobConsentDebugGeography.EEA;
+            if (deviceId) options.testDeviceIdentifiers = [deviceId];
+            adsLog('ump', 'warn', 'Región EEE simulada para el consentimiento (solo diagnóstico).');
+          }
+        }
+        const result = await adsConsentModule.startAdsWithRetry(admobApi, adsDiag, options);
+        bindPrivacyOptionsButton(result.consent?.info);
+        if (!result.ready) {
+          adsLog('arranque', 'warn', 'Los anuncios no se activan en esta sesión; se ocultan los espacios publicitarios.');
+          document.querySelectorAll('#eventsGrid [data-native-ad-slot]').forEach(slot => { slot.hidden = true; });
           return;
         }
-        await admobApi.AdMob.initialize();
         adsReady = true;
         await registerBannerListeners();
         await updateAdVisibility(state.view);
         if (state.view === 'events') renderEvents();
       } catch (error) {
         adsReady = false;
-        console.error('MurciaRun: no se pudo inicializar AdMob; se omiten los espacios publicitarios.', error);
-        if (state.view === 'events') {
-          document.querySelectorAll('#eventsGrid [data-native-ad-slot]').forEach(slot => { slot.hidden = true; });
-        }
+        adsLog('arranque', 'error', `No se pudo inicializar la publicidad: ${adsErrorText(error)}`);
+        document.querySelectorAll('#eventsGrid [data-native-ad-slot]').forEach(slot => { slot.hidden = true; });
+      } finally {
+        adsStarting = false;
       }
     }
+
+    async function openAdsDiagnostics() {
+      try {
+        await loadAdsModules();
+        if (adsDiag.state.nativa === null) {
+          adsDiag.patch(null, { plataforma: window.Capacitor?.getPlatform?.() ?? 'web', nativa: isAndroidNative(), modoPrueba: adsTestMode() });
+        }
+        adsDiagnosticsModule.openDiagnosticsPanel(document, adsDiag, {
+          retry: () => { adsReady = false; return initializeAdMob(); },
+          toggleTestMode: () => {
+            try {
+              if (adsTestMode()) {
+                localStorage.removeItem('murciarun_ads_test');
+                localStorage.removeItem('murciarun_ads_simulate_eea');
+              } else {
+                localStorage.setItem('murciarun_ads_test', '1');
+              }
+            } catch { /* sin almacenamiento */ }
+            location.reload();
+          },
+          simulateEea: deviceId => {
+            try {
+              localStorage.setItem('murciarun_ads_test', '1');
+              localStorage.setItem('murciarun_ads_simulate_eea', '1');
+              if (deviceId) localStorage.setItem('murciarun_ads_test_device', deviceId.trim());
+            } catch { /* sin almacenamiento */ }
+            location.reload();
+          }
+        });
+      } catch (error) {
+        console.error('MurciaRun: no se pudo abrir el diagnóstico de publicidad.', error);
+      }
+    }
+
+    // Pulsar cinco veces seguidas el aviso de copyright abre el diagnóstico de publicidad.
+    (function bindAdsDiagnosticsGesture() {
+      let taps = 0;
+      let timer = null;
+      document.addEventListener('click', event => {
+        if (!event.target.closest?.('.footer > span:first-child')) return;
+        taps++;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => { taps = 0; }, 3000);
+        if (taps >= 5) { taps = 0; void openAdsDiagnostics(); }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && isAndroidNative() && !adsReady && !adsStarting && Date.now() - adsLastAttemptAt > 30000) {
+          void initializeAdMob();
+        }
+      });
+    })();
 
     // Navegación SPA: cambia de sección sin recargar la página.
     function navigate(view, options = {}) {
